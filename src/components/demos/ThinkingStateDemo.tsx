@@ -152,7 +152,7 @@ function SourceChip({
       style={
         reduced
           ? undefined
-          : { animationDelay: `${Math.min(index * 55, 280)}ms` }
+          : { animationDelay: `${Math.min(index * 85, 420)}ms` }
       }
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
@@ -489,13 +489,13 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
           grid-template-rows: 0fr;
           opacity: 0;
           visibility: hidden;
-          transition: grid-template-rows 220ms var(--ease-swift), opacity 180ms var(--ease-out), visibility 0s linear 220ms;
+          transition: grid-template-rows 280ms var(--ease-swift), opacity 240ms var(--ease-out), visibility 0s linear 280ms;
         }
         .felt-ts-collapse--open {
           grid-template-rows: 1fr;
           opacity: 1;
           visibility: visible;
-          transition: grid-template-rows 220ms var(--ease-swift), opacity 180ms var(--ease-out), visibility 0s;
+          transition: grid-template-rows 280ms var(--ease-swift), opacity 240ms var(--ease-out), visibility 0s;
         }
         .felt-ts-collapse-inner {
           overflow: hidden;
@@ -511,7 +511,7 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
           display: grid;
           grid-template-columns: 16px minmax(0, 1fr);
           gap: 10px;
-          animation: felt-ts-step-in 240ms var(--ease-out) both;
+          animation: felt-ts-step-in 340ms var(--ease-out) both;
         }
         .felt-ts-step--static {
           animation: none;
@@ -538,7 +538,7 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
         .felt-ts-node--active {
           background: var(--accent-blue);
           box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-blue) 22%, transparent);
-          animation: felt-ts-node-pulse 1100ms ease-in-out infinite;
+          animation: felt-ts-node-pulse 1600ms ease-in-out infinite;
         }
 
         .felt-ts-line {
@@ -550,7 +550,7 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
           border-radius: 999px;
           background: var(--row-divider);
           transform-origin: top center;
-          animation: felt-ts-line-grow 260ms var(--ease-out) both;
+          animation: felt-ts-line-grow 380ms var(--ease-out) both;
         }
         .felt-ts-line--static {
           animation: none;
@@ -591,7 +591,7 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
         .felt-ts-chip-wrap {
           position: relative;
           display: inline-flex;
-          animation: felt-ts-chip-in 210ms var(--ease-spring) both;
+          animation: felt-ts-chip-in 280ms var(--ease-spring) both;
         }
         .felt-ts-chip {
           display: inline-flex;
@@ -700,7 +700,7 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
 
         .felt-ts-check {
           display: inline-flex;
-          animation: felt-ts-check-pop 280ms var(--ease-spring) both;
+          animation: felt-ts-check-pop 360ms var(--ease-spring) both;
         }
         .felt-ts-check--static {
           animation: none;
@@ -708,7 +708,7 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
         .felt-ts-check-path {
           stroke-dasharray: 12;
           stroke-dashoffset: 12;
-          animation: felt-ts-check-draw 260ms var(--ease-out) 80ms forwards;
+          animation: felt-ts-check-draw 340ms var(--ease-out) 120ms forwards;
         }
 
         .felt-ts-shimmer {
@@ -724,11 +724,11 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
           -webkit-background-clip: text;
           background-clip: text;
           color: transparent;
-          animation: felt-ts-shimmer 1600ms linear infinite;
+          animation: felt-ts-shimmer 2400ms linear infinite;
         }
 
         .felt-ts-pixel-twinkle {
-          animation: felt-ts-twinkle 900ms ease-in-out infinite;
+          animation: felt-ts-twinkle 1400ms ease-in-out infinite;
         }
 
         @container (max-width: 340px) {
@@ -836,6 +836,7 @@ export const ThinkingStateDemo: React.FC = () => {
       <ThinkingState
         key={`${replayKey}-${collapseOnDone}-${loop}`}
         steps={DEFAULT_STEPS}
+        stepMs={1800}
         collapseOnDone={collapseOnDone}
         loop={loop}
         onDone={(secs) => setLastDoneSeconds(secs)}
