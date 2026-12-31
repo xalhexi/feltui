@@ -7,6 +7,7 @@ import { SplitButtonDemo } from './SplitButtonDemo';
 import { IconButtonDemo } from './IconButtonDemo';
 import { AgentApprovalDemo } from './AgentApprovalDemo';
 import { PlanCardDemo } from './PlanCardDemo';
+import { ThinkingStateDemo } from './ThinkingStateDemo';
 import { GrowthAnalyticsDemo } from './GrowthAnalyticsDemo';
 
 export const ComponentPreview: React.FC<{ item: ComponentItem }> = ({ item }) => {
@@ -28,6 +29,8 @@ export const ComponentPreview: React.FC<{ item: ComponentItem }> = ({ item }) =>
       return <AgentApprovalDemo />;
     case 'plan-card':
       return <PlanCardDemo />;
+    case 'thinking-state':
+      return <ThinkingStateDemo />;
     case 'growth-analytics':
       return <GrowthAnalyticsDemo />;
     default:

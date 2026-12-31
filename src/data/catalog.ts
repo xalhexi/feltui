@@ -159,6 +159,28 @@ export const CATALOG: CategoryGroup[] = [
           { name: 'defaultStatus', type: '"drafting" | "ready" | "running" | "done"', defaultVal: '"drafting"', description: 'Initial plan lifecycle state.' },
         ]
       ),
+      makeItem(
+        'thinking-state',
+        'Thinking state',
+        'AI Agents',
+        'Cardless AI working panel with live timer, twinkling 3×3 pixel mark, growing timeline, and staggered source chips.',
+        'New',
+        [
+          { name: 'steps', type: 'ThinkingStep[]', defaultVal: '—', description: 'Searches and thinking steps, revealed in order. Sources link out and hide extras behind +N more.' },
+          { name: 'doneLabel', type: 'string', defaultVal: '"Finished thinking"', description: 'Label of the final row.' },
+          { name: 'stepMs', type: 'number', defaultVal: '1300', description: 'Pause between two steps, in ms.' },
+          { name: 'loop', type: 'boolean', defaultVal: 'false', description: 'Starts over a few seconds after finishing.' },
+          { name: 'collapseOnDone', type: 'boolean', defaultVal: 'false', description: 'Folds the steps away once finished while keeping the header.' },
+          { name: 'onDone', type: '(seconds: number) => void', defaultVal: '—', description: 'Called once all steps are done.' },
+          { name: 'className', type: 'string', defaultVal: '—', description: 'Extra class on the root.' },
+        ],
+        `import { ThinkingState } from "@/components/feltui/thinking-state";\n\nexport function AgentThinking() {\n  return (\n    <ThinkingState\n      steps={[\n        { title: "Searching account usage", sources: [{ label: "Stacks CRM", href: "https://crm.feltui.dev" }] },\n        { title: "Cross-checking contract terms" },\n      ]}\n      onDone={(s) => console.log("Worked for", s)}\n    />\n  );\n}`,
+        [
+          'Header row is a button with aria-expanded; only the steps fold away.',
+          'New steps are announced politely through an aria-live="polite" list.',
+          'Respects prefers-reduced-motion by revealing everything without animation.',
+        ]
+      ),
       makeItem('agent-run-card', 'Agent run card', 'AI Agents', 'Live run timeline with step checkmarks, elapsed timers, and streaming tool output.', 'New'),
       makeItem('tool-call-stream', 'Tool call stream', 'AI Agents', 'Collapsible JSON argument and result viewer for MCP and function calls.'),
       makeItem('context-meter', 'Context meter', 'AI Agents', 'Token budget pill with smooth spring fill and compaction threshold marker.'),
