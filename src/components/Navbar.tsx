@@ -2,7 +2,7 @@ import React from 'react';
 import { Search, Sun, Moon, Github, Sparkles, ChevronDown } from 'lucide-react';
 import { LookMode } from '../data/catalog';
 
-export type PageRoute = 'home' | 'components' | 'docs' | 'pricing';
+export type PageRoute = 'home' | 'components' | 'docs' | 'pricing' | 'signin';
 
 interface NavbarProps {
   route: PageRoute;
@@ -225,7 +225,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
 
             <a
-              href="https://github.com/xalhexi-sch/feltui"
+              href="https://github.com/xalhexi/feltui"
               target="_blank"
               rel="noreferrer"
               aria-label="FeltUI on GitHub"
@@ -240,6 +240,23 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <Github size={16} />
             </a>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('signin')}
+              style={{
+                border: 0,
+                background: route === 'signin' ? 'var(--soft-bg)' : 'transparent',
+                color: route === 'signin' ? 'var(--fg)' : 'var(--fg-muted)',
+                fontSize: '13px',
+                fontWeight: 500,
+                padding: '6px 10px',
+                borderRadius: '999px',
+                cursor: 'pointer',
+              }}
+            >
+              Sign in
+            </button>
 
             <button
               type="button"

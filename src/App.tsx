@@ -4,6 +4,7 @@ import { HeroSection } from './components/HeroSection';
 import { CatalogShell } from './components/CatalogShell';
 import { DocsView } from './components/DocsView';
 import { PricingView } from './components/PricingView';
+import { SignInView } from './components/SignInView';
 import { CommandSearch } from './components/CommandSearch';
 import { LookMode } from './data/catalog';
 
@@ -86,6 +87,7 @@ export const App: React.FC = () => {
         )}
         {route === 'docs' && <DocsView />}
         {route === 'pricing' && <PricingView />}
+        {route === 'signin' && <SignInView />}
       </div>
 
       <footer
