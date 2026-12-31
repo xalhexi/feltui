@@ -20,31 +20,72 @@ const PERIOD_META: Record<
   {
     range: string;
     label: string;
+    subtitle: string;
     scale: number;
+    visitors: number;
+    signups: number;
+    paid: number;
+    mrr: number;
+    funnelRate: string;
+    funnelValues: [number, number, number, number];
+    drops: [string, string, string];
     deltas: [string, string, string, string];
     dates: string[];
+    sourceOverrides?: Record<string, { visitors: number; signups: number }>;
   }
 > = {
-  '90D': {
-    range: 'Aug 23 – Nov 20',
-    label: 'Last 90 days',
-    scale: 1,
-    deltas: ['+36.9% vs prior 90 days', '+35.6% vs prior 90 days', '+52.6% vs prior 90 days', '+59.5% vs prior 90 days'],
-    dates: ['Aug 25', 'Aug 31', 'Sep 6', 'Sep 12', 'Sep 18', 'Sep 24', 'Sep 30', 'Oct 6', 'Oct 12', 'Oct 18', 'Oct 24', 'Oct 30', 'Nov 5', 'Nov 11', 'Nov 20'],
+  '30D': {
+    range: 'Oct 22 – Nov 20',
+    label: 'Last 30 days',
+    subtitle: 'Visitors per day',
+    scale: 110730 / 293824,
+    visitors: 110730,
+    signups: 4550,
+    paid: 757,
+    mrr: 41763,
+    funnelRate: '17%',
+    funnelValues: [4550, 4004, 2912, 757],
+    drops: ['-12%', '-27%', '-74%'],
+    deltas: ['+15.6% vs prior 30 days', '+11.5% vs prior 30 days', '+50.5% vs prior 30 days', '+57.1% vs prior 30 days'],
+    dates: ['Oct 22', 'Oct 25', 'Oct 28', 'Oct 31', 'Nov 3', 'Nov 6', 'Nov 9', 'Nov 12', 'Nov 15', 'Nov 18', 'Nov 20'],
+    sourceOverrides: {
+      google: { visitors: 44371, signups: 1686 },
+      direct: { visitors: 23064, signups: 1476 },
+      chatgpt: { visitors: 9582, signups: 680 },
+      reddit: { visitors: 16983, signups: 272 },
+      x: { visitors: 9183, signups: 202 },
+      youtube: { visitors: 7547, signups: 234 },
+    },
   },
   '60D': {
     range: 'Sep 22 – Nov 20',
     label: 'Last 60 days',
+    subtitle: 'Visitors per 2 days',
     scale: 0.71,
+    visitors: 208615,
+    signups: 8726,
+    paid: 1210,
+    mrr: 66780,
+    funnelRate: '14%',
+    funnelValues: [8726, 7504, 5328, 1210],
+    drops: ['-14%', '-29%', '-76%'],
     deltas: ['+28.4% vs prior 60 days', '+31.2% vs prior 60 days', '+44.1% vs prior 60 days', '+49.8% vs prior 60 days'],
     dates: ['Sep 24', 'Sep 28', 'Oct 2', 'Oct 6', 'Oct 10', 'Oct 14', 'Oct 18', 'Oct 22', 'Oct 26', 'Oct 30', 'Nov 3', 'Nov 7', 'Nov 11', 'Nov 15', 'Nov 20'],
   },
-  '30D': {
-    range: 'Oct 22 – Nov 20',
-    label: 'Last 30 days',
-    scale: 0.39,
-    deltas: ['+19.2% vs prior 30 days', '+22.8% vs prior 30 days', '+33.5% vs prior 30 days', '+38.0% vs prior 30 days'],
-    dates: ['Oct 22', 'Oct 24', 'Oct 26', 'Oct 28', 'Oct 30', 'Nov 1', 'Nov 3', 'Nov 5', 'Nov 7', 'Nov 9', 'Nov 11', 'Nov 13', 'Nov 15', 'Nov 17', 'Nov 20'],
+  '90D': {
+    range: 'Aug 23 – Nov 20',
+    label: 'Last 90 days',
+    subtitle: 'Visitors per 3 days',
+    scale: 1,
+    visitors: 293824,
+    signups: 12291,
+    paid: 1704,
+    mrr: 94056,
+    funnelRate: '14%',
+    funnelValues: [12291, 10447, 7252, 1704],
+    drops: ['-15%', '-31%', '-77%'],
+    deltas: ['+36.9% vs prior 90 days', '+35.6% vs prior 90 days', '+52.6% vs prior 90 days', '+59.5% vs prior 90 days'],
+    dates: ['Aug 25', 'Aug 31', 'Sep 6', 'Sep 12', 'Sep 18', 'Sep 24', 'Sep 30', 'Oct 6', 'Oct 12', 'Oct 18', 'Oct 24', 'Oct 30', 'Nov 5', 'Nov 11', 'Nov 20'],
   },
 };
 
@@ -52,7 +93,7 @@ const BASE_SOURCES: SourceRow[] = [
   {
     id: 'google',
     name: 'Google',
-    color: '#4f8df9',
+    color: 'color-mix(in srgb, #216ef4 72%, var(--card-bg))',
     visitors: 125431,
     signups: 4766,
     rate: 3.8,
@@ -61,7 +102,7 @@ const BASE_SOURCES: SourceRow[] = [
   {
     id: 'direct',
     name: 'Direct',
-    color: '#8e8e98',
+    color: 'color-mix(in srgb, var(--fg) 40%, var(--card-bg))',
     visitors: 65191,
     signups: 4172,
     rate: 6.4,
@@ -70,7 +111,7 @@ const BASE_SOURCES: SourceRow[] = [
   {
     id: 'chatgpt',
     name: 'ChatGPT',
-    color: '#71717a',
+    color: 'color-mix(in srgb, var(--fg) 28%, var(--card-bg))',
     visitors: 22141,
     signups: 1572,
     rate: 7.1,
@@ -79,7 +120,7 @@ const BASE_SOURCES: SourceRow[] = [
   {
     id: 'reddit',
     name: 'Reddit',
-    color: '#5a5a62',
+    color: 'color-mix(in srgb, var(--fg) 19%, var(--card-bg))',
     visitors: 31344,
     signups: 502,
     rate: 1.6,
@@ -88,7 +129,7 @@ const BASE_SOURCES: SourceRow[] = [
   {
     id: 'x',
     name: 'X',
-    color: '#47474e',
+    color: 'color-mix(in srgb, var(--fg) 12%, var(--card-bg))',
     visitors: 29056,
     signups: 639,
     rate: 2.2,
@@ -97,7 +138,7 @@ const BASE_SOURCES: SourceRow[] = [
   {
     id: 'youtube',
     name: 'YouTube',
-    color: '#3a3a40',
+    color: 'color-mix(in srgb, var(--fg) 8%, var(--card-bg))',
     visitors: 20661,
     signups: 640,
     rate: 3.1,
@@ -202,27 +243,30 @@ function buildSmoothAreaPath(topPts: [number, number][], botPts: [number, number
 }
 
 export const GrowthAnalyticsDemo: React.FC = () => {
-  const [period, setPeriod] = useState<PeriodKey>('90D');
+  const [period, setPeriod] = useState<PeriodKey>('30D');
   const [isolatedSource, setIsolatedSource] = useState<string | null>(null);
   const [sortCol, setSortCol] = useState<SortCol>('visitors');
   const [sortDir, setSortDir] = useState<SortDir>(null);
   const [scrubIdx, setScrubIdx] = useState<number | null>(null);
   const [activeFunnelIdx, setActiveFunnelIdx] = useState<number | null>(null);
-  const [raceIdx, setRaceIdx] = useState<number>(RACE_FRAMES.length - 1);
-  const [playing, setPlaying] = useState(false);
+  const [raceIdx, setRaceIdx] = useState<number>(0);
+  const [playing, setPlaying] = useState(true);
 
   const headingRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const periodMeta = PERIOD_META[period];
 
   const scaledSources = useMemo(() => {
     const s = periodMeta.scale;
-    return BASE_SOURCES.map((row) => ({
-      ...row,
-      visitors: Math.round(row.visitors * s),
-      signups: Math.round(row.signups * s),
-      series: row.series.map((v) => Math.round(v * s)),
-    }));
-  }, [periodMeta.scale]);
+    return BASE_SOURCES.map((row) => {
+      const ov = periodMeta.sourceOverrides?.[row.id];
+      return {
+        ...row,
+        visitors: ov ? ov.visitors : Math.round(row.visitors * s),
+        signups: ov ? ov.signups : Math.round(row.signups * s),
+        series: row.series.slice(0, periodMeta.dates.length).map((v) => Math.round(v * s)),
+      };
+    });
+  }, [periodMeta]);
 
   const sortedSources = useMemo(() => {
     if (!sortDir) return scaledSources;
@@ -234,26 +278,24 @@ export const GrowthAnalyticsDemo: React.FC = () => {
   }, [scaledSources, sortCol, sortDir]);
 
   const totals = useMemo(() => {
-    const visitors = scaledSources.reduce((acc, r) => acc + r.visitors, 0);
-    const signups = scaledSources.reduce((acc, r) => acc + r.signups, 0);
-    const paid = Math.round(1704 * periodMeta.scale);
-    const mrr = Math.round(94056 * periodMeta.scale);
-    return { visitors, signups, paid, mrr, rate: ((signups / visitors) * 100).toFixed(1) };
-  }, [scaledSources, periodMeta.scale]);
+    return {
+      visitors: periodMeta.visitors,
+      signups: periodMeta.signups,
+      paid: periodMeta.paid,
+      mrr: periodMeta.mrr,
+      rate: ((periodMeta.signups / periodMeta.visitors) * 100).toFixed(1),
+    };
+  }, [periodMeta]);
 
   const funnelStages = useMemo(() => {
-    const s = periodMeta.scale;
-    const signedUp = totals.signups;
-    const verified = Math.round(10447 * s);
-    const activated = Math.round(7252 * s);
-    const paid = totals.paid;
+    const [signedUp, verified, activated, paid] = periodMeta.funnelValues;
     return [
       { label: 'Signed up', value: signedUp, drop: null },
-      { label: 'Verified', value: verified, drop: '-15%' },
-      { label: 'Activated', value: activated, drop: '-31%' },
-      { label: 'Paid', value: paid, drop: '-77%' },
+      { label: 'Verified', value: verified, drop: periodMeta.drops[0] },
+      { label: 'Activated', value: activated, drop: periodMeta.drops[1] },
+      { label: 'Paid', value: paid, drop: periodMeta.drops[2] },
     ];
-  }, [totals, periodMeta.scale]);
+  }, [periodMeta]);
 
   // Stream graph geometry (720 x 210)
   const streamPaths = useMemo(() => {
@@ -370,14 +412,7 @@ export const GrowthAnalyticsDemo: React.FC = () => {
       </div>
 
       {/* Metric strip */}
-      <div
-        className="felt-card"
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-          overflow: 'hidden',
-        }}
-      >
+      <div className="felt-card growth-metric-grid">
         {[
           { value: totals.visitors.toLocaleString(), label: 'Visitors', delta: periodMeta.deltas[0] },
           { value: totals.signups.toLocaleString(), label: 'Signups', delta: periodMeta.deltas[1] },
@@ -387,7 +422,7 @@ export const GrowthAnalyticsDemo: React.FC = () => {
           <div
             key={m.label}
             style={{
-              padding: '20px 22px',
+              padding: '24px',
               borderLeft: idx > 0 ? '1px solid var(--row-divider)' : 'none',
               display: 'flex',
               flexDirection: 'column',
@@ -414,21 +449,12 @@ export const GrowthAnalyticsDemo: React.FC = () => {
       </div>
 
       {/* Traffic by source: Stream graph + Sortable table */}
-      <div
-        className="felt-card"
-        style={{
-          padding: '20px 22px',
-          display: 'grid',
-          gridTemplateColumns: 'minmax(0, 1fr) 290px',
-          gap: '24px',
-          alignItems: 'center',
-        }}
-      >
+      <div className="felt-card growth-traffic-grid">
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', minWidth: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
             <div>
               <div style={{ fontSize: '14.5px', fontWeight: 600, color: 'var(--fg)' }}>Traffic by source</div>
-              <div style={{ fontSize: '12px', color: 'var(--fg-muted)' }}>Visitors per 3 days</div>
+              <div style={{ fontSize: '12px', color: 'var(--fg-muted)' }}>{periodMeta.subtitle}</div>
             </div>
             {isolatedSource && (
               <button
@@ -475,9 +501,9 @@ export const GrowthAnalyticsDemo: React.FC = () => {
                     key={layer.id}
                     d={layer.d}
                     fill={layer.color}
-                    fillOpacity={dimmed ? 0.16 : 0.92}
-                    stroke="rgba(0,0,0,0.22)"
-                    strokeWidth={0.6}
+                    fillOpacity={dimmed ? 0.16 : 1}
+                    stroke="var(--card-bg)"
+                    strokeWidth={1.1}
                     style={{ transition: 'fill-opacity 180ms var(--ease-out)' }}
                   />
                 );
@@ -697,7 +723,7 @@ export const GrowthAnalyticsDemo: React.FC = () => {
             </div>
             <div style={{ textAlign: 'right' }}>
               <div style={{ fontSize: '20px', fontWeight: 600, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums', color: 'var(--fg)' }}>
-                14%
+                {periodMeta.funnelRate}
               </div>
               <div style={{ fontSize: '11.5px', color: 'var(--fg-muted)' }}>signup to paid</div>
             </div>
@@ -705,6 +731,7 @@ export const GrowthAnalyticsDemo: React.FC = () => {
 
           <div
             style={{
+              position: 'relative',
               display: 'grid',
               gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
               gap: '12px',
@@ -714,6 +741,43 @@ export const GrowthAnalyticsDemo: React.FC = () => {
               borderBottom: '1px solid var(--row-divider)',
             }}
           >
+            {/* Translucent SVG flow ribbons connecting stages */}
+            <svg
+              viewBox="0 0 400 160"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                inset: '18px 0 0 0',
+                width: '100%',
+                height: 'calc(100% - 18px)',
+                pointerEvents: 'none',
+              }}
+            >
+              <defs>
+                <linearGradient id="felt-funnel-flow" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#4c8dff" stopOpacity="0.14" />
+                  <stop offset="100%" stopColor="#4c8dff" stopOpacity="0.02" />
+                </linearGradient>
+              </defs>
+              {funnelStages.slice(0, -1).map((st, i) => {
+                const next = funnelStages[i + 1];
+                const h1 = Math.max(12, Math.round((st.value / funnelStages[0].value) * 100)) * 1.48;
+                const h2 = Math.max(12, Math.round((next.value / funnelStages[0].value) * 100)) * 1.48;
+                const x1 = i * 100 + 78;
+                const x2 = (i + 1) * 100 + 22;
+                const cx = (x1 + x2) / 2;
+                const y1 = 160 - h1;
+                const y2 = 160 - h2;
+                return (
+                  <path
+                    key={st.label}
+                    d={`M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2} L ${x2} 160 L ${x1} 160 Z`}
+                    fill="url(#felt-funnel-flow)"
+                  />
+                );
+              })}
+            </svg>
             {funnelStages.map((st, idx) => {
               const hPct = Math.max(12, Math.round((st.value / funnelStages[0].value) * 100));
               const active = activeFunnelIdx === idx;
@@ -770,9 +834,8 @@ export const GrowthAnalyticsDemo: React.FC = () => {
                     style={{
                       width: '62%',
                       height: `${hPct}%`,
-                      borderRadius: '6px 6px 0 0',
-                      background: active ? '#4f8df9' : 'rgba(79, 141, 249, 0.42)',
-                      borderTop: '2px solid #4f8df9',
+                      borderRadius: '4px 4px 0 0',
+                      background: active ? '#4c8dff' : 'color-mix(in srgb, #216ef4 42%, var(--card-bg))',
                       transition: 'height 260ms var(--ease-out), background-color 150ms var(--ease-out)',
                     }}
                   />
