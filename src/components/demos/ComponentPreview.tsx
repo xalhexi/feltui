@@ -9,6 +9,7 @@ import { AgentApprovalDemo } from './AgentApprovalDemo';
 import { PlanCardDemo } from './PlanCardDemo';
 import { ThinkingStateDemo } from './ThinkingStateDemo';
 import { AiAnswerDemo } from './AiAnswerDemo';
+import { CacheFlowDemo } from './CacheFlowDemo';
 import { GrowthAnalyticsDemo } from './GrowthAnalyticsDemo';
 
 export const ComponentPreview: React.FC<{ item: ComponentItem }> = ({ item }) => {
@@ -34,6 +35,8 @@ export const ComponentPreview: React.FC<{ item: ComponentItem }> = ({ item }) =>
       return <ThinkingStateDemo />;
     case 'ai-answer':
       return <AiAnswerDemo />;
+    case 'cache-flow':
+      return <CacheFlowDemo />;
     case 'growth-analytics':
       return <GrowthAnalyticsDemo />;
     default:

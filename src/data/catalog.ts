@@ -182,6 +182,29 @@ export const CATALOG: CategoryGroup[] = [
         ]
       ),
       makeItem('agent-run-card', 'Agent run card', 'AI Agents', 'Live run timeline with step checkmarks, elapsed timers, and streaming tool output.', 'New'),
+      makeItem(
+        'cache-flow',
+        'Cache flow',
+        'AI Agents',
+        "Where an assistant's requests go – from each source through a semantic cache, straight to an answer or on to a model – with the hit rate and what every path carries.",
+        'New',
+        [
+          { name: 'sources', type: 'CacheSource[]', defaultVal: '—', description: 'Each { id, name, logo?, rate, hitRate } – band width follows rate; past 6 sources, smallest group into "N others".' },
+          { name: 'models', type: 'CacheModel[]', defaultVal: '—', description: 'Each { id?, name, share, errorRate? } – shares are normalized to sum to 1; past 4 models group into "N others".' },
+          { name: 'title / subtitle', type: 'string', defaultVal: '"Semantic cache"', description: 'Card title and assistant subtitle (subtitle hides below 420px).' },
+          { name: 'agent', type: 'string', defaultVal: '—', description: 'Assistant id; renders a deterministic pixel mark beside the title.' },
+          { name: 'previousHitRate', type: 'number', defaultVal: '—', description: 'Prior period hit rate (0–1) for the delta badge next to the main percentage.' },
+          { name: 'ranges', type: 'CacheRange[]', defaultVal: '24h, 7d, 30d', description: 'Period radio options, each { id, label, long? }.' },
+          { name: 'range / onRangeChange', type: 'string / (id: string) => void', defaultVal: 'uncontrolled', description: 'Controlled period id and change handler.' },
+          { name: 'className', type: 'string', defaultVal: '—', description: 'Optional extra class on the root.' },
+        ],
+        `import { CacheFlow } from "@/components/feltui/cache-flow";\n\nexport function SupportCacheFlow() {\n  return (\n    <CacheFlow\n      title="Semantic cache"\n      subtitle="Support assistant"\n      agent="support-assistant"\n      previousHitRate={0.606}\n      sources={[\n        { id: "intercom", name: "Intercom", rate: 186, hitRate: 0.64 },\n        { id: "slack", name: "Slack", rate: 118, hitRate: 0.58 },\n        { id: "api", name: "API", rate: 98, hitRate: 0.49 },\n      ]}\n      models={[\n        { id: "fast", name: "Fast model", share: 0.66, errorRate: 0.004 },\n        { id: "large", name: "Large model", share: 0.34, errorRate: 0.014 },\n      ]}\n    />\n  );\n}`,
+        [
+          'Period switch is a WAI-ARIA radiogroup (roving tabindex + Arrow keys); source chips are toggle buttons with aria-pressed.',
+          'Rolling digits are aria-hidden="true" while screen readers receive the plain-text values and a single summary sentence for the flow diagram.',
+          'Pauses packet motion when off-screen (IntersectionObserver), when the tab is hidden, or under prefers-reduced-motion.',
+        ]
+      ),
       makeItem('tool-call-stream', 'Tool call stream', 'AI Agents', 'Collapsible JSON argument and result viewer for MCP and function calls.'),
       makeItem('context-meter', 'Context meter', 'AI Agents', 'Token budget pill with smooth spring fill and compaction threshold marker.'),
       makeItem('reasoning-trace', 'Reasoning trace', 'AI Agents', 'Quiet expandable thinking block with live duration counter.', 'Pro'),
