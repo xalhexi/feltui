@@ -244,6 +244,7 @@ export const AIAnswer: React.FC<AIAnswerProps> = ({
   const [hoveredIds, setHoveredIds] = useState<number[]>([]);
   const [openCite, setOpenCite] = useState<{ key: string; ids: number[] } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [regenSpin, setRegenSpin] = useState(false);
   const [feedback, setFeedback] = useState<'up' | 'down' | null>(null);
   const [selectedReason, setSelectedReason] = useState<string | null>(null);
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
@@ -287,7 +288,14 @@ export const AIAnswer: React.FC<AIAnswerProps> = ({
       }
       return;
     }
-    const delay = Math.max(12, Math.round(1000 / Math.max(1, speed)));
+    const currentWord = words[revealedWords - 1] ?? '';
+    const baseDelay = Math.max(14, Math.round(1000 / Math.max(1, speed)));
+    let delay = baseDelay;
+    if (/[.!?]\s+$/.test(currentWord) || currentWord.includes('\n')) {
+      delay = Math.round(baseDelay * 2.2);
+    } else if (/[,;:\u2014–-]\s+$/.test(currentWord)) {
+      delay = Math.round(baseDelay * 1.45);
+    }
     const t = window.setTimeout(() => {
       setRevealedWords((c) => Math.min(words.length, c + 1));
     }, delay);
@@ -372,13 +380,32 @@ export const AIAnswer: React.FC<AIAnswerProps> = ({
     onFeedback?.('down', reason);
   };
 
+  const renderAnimatedText = (value: string, keyPrefix: string) => {
+    if (!shouldAnimate || stoppedByUser) return value;
+    const chunks = value.match(/\S+\s*/g);
+    if (!chunks) return value;
+    return chunks.map((chunk, wIdx) => (
+      <span key={`${keyPrefix}-w-${wIdx}`} className="felt-aia-word">
+        {chunk}
+      </span>
+    ));
+  };
+
   const renderInlineTokens = (tokens: InlineToken[], keyPrefix: string) =>
     tokens.map((tok, i) => {
       if (tok.type === 'text') {
-        return <React.Fragment key={`${keyPrefix}-t-${i}`}>{tok.value}</React.Fragment>;
+        return (
+          <React.Fragment key={`${keyPrefix}-t-${i}`}>
+            {renderAnimatedText(tok.value, `${keyPrefix}-t-${i}`)}
+          </React.Fragment>
+        );
       }
       if (tok.type === 'bold') {
-        return <strong key={`${keyPrefix}-b-${i}`}>{tok.value}</strong>;
+        return (
+          <strong key={`${keyPrefix}-b-${i}`}>
+            {renderAnimatedText(tok.value, `${keyPrefix}-b-${i}`)}
+          </strong>
+        );
       }
 
       const citeKey = `${keyPrefix}-c-${i}`;
@@ -460,7 +487,16 @@ export const AIAnswer: React.FC<AIAnswerProps> = ({
                   title={src.title}
                   data-highlighted={isLit ? 'true' : 'false'}
                   className={shouldAnimate ? 'felt-aia-source-card felt-aia-source-card--pop' : 'felt-aia-source-card'}
-                  style={shouldAnimate ? { animationDelay: `${Math.min(idx * 65, 260)}ms` } : undefined}
+                  style={
+                    shouldAnimate
+                      ? {
+                          animationDelay: `${Math.min(
+                            (sourcesExpanded && idx >= maxVisibleCards ? idx - maxVisibleCards : idx) * 55,
+                            240
+                          )}ms`,
+                        }
+                      : undefined
+                  }
                   onMouseEnter={() => setHoveredIds([sourceNum])}
                   onMouseLeave={() => setHoveredIds([])}
                 >
@@ -500,11 +536,11 @@ export const AIAnswer: React.FC<AIAnswerProps> = ({
             const isLastBlock = bIdx === blocks.length - 1;
             if (block.type === 'list') {
               return (
-                <ul key={bIdx} className="felt-aia-list">
+                <ul key={bIdx} className={shouldAnimate ? 'felt-aia-list felt-aia-block-in' : 'felt-aia-list'}>
                   {block.items.map((itemTokens, lIdx) => {
                     const isLastItem = isLastBlock && lIdx === block.items.length - 1;
                     return (
-                      <li key={lIdx}>
+                      <li key={lIdx} className={shouldAnimate ? 'felt-aia-block-in' : undefined}>
                         {renderInlineTokens(itemTokens, `b${bIdx}-l${lIdx}`)}
                         {isWriting && isLastItem && <span className="felt-aia-pulse-dot" aria-hidden="true" />}
                       </li>
@@ -514,7 +550,7 @@ export const AIAnswer: React.FC<AIAnswerProps> = ({
               );
             }
             return (
-              <p key={bIdx} className="felt-aia-para">
+              <p key={bIdx} className={shouldAnimate ? 'felt-aia-para felt-aia-block-in' : 'felt-aia-para'}>
                 {renderInlineTokens(block.tokens, `b${bIdx}`)}
                 {isWriting && isLastBlock && <span className="felt-aia-pulse-dot" aria-hidden="true" />}
               </p>
@@ -537,7 +573,7 @@ export const AIAnswer: React.FC<AIAnswerProps> = ({
                 onClick={() => onFollowUp?.(q)}
               >
                 <span>{q}</span>
-                <ArrowUpRight size={12} aria-hidden="true" style={{ color: 'var(--fg-muted)', flexShrink: 0 }} />
+                <ArrowUpRight size={12} aria-hidden="true" className="felt-aia-followup-ico" />
               </button>
             ))}
           </div>
@@ -556,7 +592,7 @@ export const AIAnswer: React.FC<AIAnswerProps> = ({
             Stop
           </button>
         ) : (
-          <>
+          <div className="felt-aia-footer-done">
             <div className="felt-aia-action-row">
               <button
                 type="button"
@@ -569,17 +605,25 @@ export const AIAnswer: React.FC<AIAnswerProps> = ({
                   <Copy size={13} className={copied ? 'felt-aia-ico--out' : 'felt-aia-ico--in'} />
                   <Check size={13} className={copied ? 'felt-aia-ico--in' : 'felt-aia-ico--out'} style={{ color: 'var(--status-paid)' }} />
                 </span>
-                <span>{copied ? 'Copied' : 'Copy'}</span>
+                <span className="felt-aia-copy-label">
+                  <span className={copied ? 'felt-aia-label--out' : 'felt-aia-label--in'}>Copy</span>
+                  <span className={copied ? 'felt-aia-label--in' : 'felt-aia-label--out'} aria-hidden="true">Copied</span>
+                </span>
               </button>
 
               {onRegenerate && (
                 <button
                   type="button"
                   className="felt-aia-action-btn"
-                  onClick={onRegenerate}
+                  data-spinning={regenSpin ? 'true' : 'false'}
+                  onClick={() => {
+                    setRegenSpin(true);
+                    window.setTimeout(() => setRegenSpin(false), 320);
+                    onRegenerate();
+                  }}
                   aria-label="Regenerate answer"
                 >
-                  <RotateCcw size={13} aria-hidden="true" />
+                  <RotateCcw size={13} aria-hidden="true" className="felt-aia-regen-ico" />
                   <span>Regenerate</span>
                 </button>
               )}
@@ -593,7 +637,7 @@ export const AIAnswer: React.FC<AIAnswerProps> = ({
                   data-tone={feedback === 'up' ? 'up' : undefined}
                   onClick={() => handleThumb('up')}
                 >
-                  <ThumbsUp size={13} aria-hidden="true" />
+                  <ThumbsUp size={13} aria-hidden="true" className="felt-aia-thumb-ico" />
                 </button>
                 <button
                   type="button"
@@ -603,7 +647,7 @@ export const AIAnswer: React.FC<AIAnswerProps> = ({
                   data-tone={feedback === 'down' ? 'down' : undefined}
                   onClick={() => handleThumb('down')}
                 >
-                  <ThumbsDown size={13} aria-hidden="true" />
+                  <ThumbsDown size={13} aria-hidden="true" className="felt-aia-thumb-ico" />
                 </button>
               </div>
             </div>
@@ -611,19 +655,20 @@ export const AIAnswer: React.FC<AIAnswerProps> = ({
             {elapsedSec !== null && (
               <span className="felt-aia-elapsed">Answered in {elapsedSec}s</span>
             )}
-          </>
+          </div>
         )}
       </footer>
 
       {!isWriting && feedback === 'down' && feedbackReasons.length > 0 && (
         <div className="felt-aia-reasons" role="group" aria-label="Feedback reasons">
-          {feedbackReasons.map((reason) => {
+          {feedbackReasons.map((reason, idx) => {
             const active = selectedReason === reason;
             return (
               <button
                 key={reason}
                 type="button"
-                className="felt-aia-reason"
+                className={shouldAnimate ? 'felt-aia-reason felt-aia-reason--pop' : 'felt-aia-reason'}
+                style={shouldAnimate ? { animationDelay: `${Math.min(idx * 45, 180)}ms` } : undefined}
                 aria-pressed={active}
                 data-active={active ? 'true' : 'false'}
                 onClick={() => handlePickReason(reason)}
@@ -798,6 +843,13 @@ export const AIAnswer: React.FC<AIAnswerProps> = ({
         .felt-aia-para {
           margin: 0;
         }
+        .felt-aia-block-in {
+          animation: felt-aia-block 240ms var(--ease-out) both;
+        }
+        .felt-aia-word {
+          display: inline;
+          animation: felt-aia-word-in 190ms var(--ease-out) both;
+        }
         .felt-aia-list {
           margin: 0;
           padding-inline-start: 18px;
@@ -939,6 +991,15 @@ export const AIAnswer: React.FC<AIAnswerProps> = ({
             border-color: var(--fg-faint);
             transform: translateY(-1px);
           }
+          .felt-aia-followup:hover .felt-aia-followup-ico {
+            transform: translate(2px, -2px);
+            color: var(--fg);
+          }
+        }
+        .felt-aia-followup-ico {
+          color: var(--fg-muted);
+          flex-shrink: 0;
+          transition: transform 160ms var(--ease-out), color 160ms var(--ease-out);
         }
         .felt-aia-followup:active {
           transform: scale(0.97);
@@ -956,6 +1017,15 @@ export const AIAnswer: React.FC<AIAnswerProps> = ({
           gap: 10px 14px;
           padding-top: 10px;
           border-top: 1px solid var(--row-divider);
+        }
+        .felt-aia-footer-done {
+          width: 100%;
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px 14px;
+          animation: felt-aia-settle 220ms var(--ease-out) both;
         }
         .felt-aia-action-row {
           display: flex;
@@ -1002,10 +1072,35 @@ export const AIAnswer: React.FC<AIAnswerProps> = ({
         .felt-aia-ico--out {
           position: absolute;
           inset: 0;
-          transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out);
+          transition: opacity 200ms var(--ease-out), transform 240ms var(--ease-spring), filter 200ms var(--ease-out);
         }
-        .felt-aia-ico--in { opacity: 1; transform: scale(1); }
-        .felt-aia-ico--out { opacity: 0; transform: scale(0.65); }
+        .felt-aia-ico--in { opacity: 1; transform: scale(1) rotate(0deg); filter: blur(0); }
+        .felt-aia-ico--out { opacity: 0; transform: scale(0.55) rotate(-12deg); filter: blur(2px); }
+
+        .felt-aia-copy-label {
+          position: relative;
+          display: inline-grid;
+          min-width: 42px;
+          text-align: start;
+        }
+        .felt-aia-copy-label > span {
+          grid-area: 1 / 1;
+          transition: opacity 180ms var(--ease-out), transform 200ms var(--ease-out), filter 180ms var(--ease-out);
+        }
+        .felt-aia-label--in { opacity: 1; transform: translateY(0); filter: blur(0); }
+        .felt-aia-label--out { opacity: 0; transform: translateY(3px); filter: blur(2px); pointer-events: none; }
+
+        .felt-aia-regen-ico {
+          transition: transform 280ms var(--ease-spring);
+        }
+        @media (hover: hover) and (pointer: fine) {
+          .felt-aia-action-btn:hover .felt-aia-regen-ico {
+            transform: rotate(-35deg);
+          }
+        }
+        .felt-aia-action-btn[data-spinning="true"] .felt-aia-regen-ico {
+          transform: rotate(-360deg);
+        }
 
         .felt-aia-thumbs {
           display: inline-flex;
@@ -1024,15 +1119,26 @@ export const AIAnswer: React.FC<AIAnswerProps> = ({
           background: var(--inset-bg);
           color: var(--fg-muted);
           cursor: pointer;
-          transition: color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+          transition: color 140ms var(--ease-out), border-color 140ms var(--ease-out), background-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+        }
+        .felt-aia-thumb-ico {
+          transition: transform 240ms var(--ease-spring);
         }
         .felt-aia-thumb[data-tone="up"] {
           color: var(--accent-blue);
           border-color: var(--accent-blue);
+          background: color-mix(in srgb, var(--accent-blue) 10%, transparent);
+        }
+        .felt-aia-thumb[data-tone="up"] .felt-aia-thumb-ico {
+          animation: felt-aia-thumb-up 320ms var(--ease-spring);
         }
         .felt-aia-thumb[data-tone="down"] {
           color: var(--status-overdue);
           border-color: var(--status-overdue);
+          background: color-mix(in srgb, var(--status-overdue) 10%, transparent);
+        }
+        .felt-aia-thumb[data-tone="down"] .felt-aia-thumb-ico {
+          animation: felt-aia-thumb-down 320ms var(--ease-spring);
         }
         .felt-aia-thumb:active {
           transform: scale(0.95);
@@ -1063,7 +1169,10 @@ export const AIAnswer: React.FC<AIAnswerProps> = ({
           font-size: 0.75rem;
           font-weight: 500;
           cursor: pointer;
-          transition: color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+          transition: color 140ms var(--ease-out), border-color 140ms var(--ease-out), background-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+        }
+        .felt-aia-reason--pop {
+          animation: felt-aia-pop 220ms var(--ease-spring) both;
         }
         .felt-aia-reason[data-active="true"] {
           color: var(--fg);
@@ -1088,14 +1197,50 @@ export const AIAnswer: React.FC<AIAnswerProps> = ({
           .felt-aia-cite--pop,
           .felt-aia-popover,
           .felt-aia-followup--pop,
-          .felt-aia-pulse-dot {
+          .felt-aia-pulse-dot,
+          .felt-aia-block-in,
+          .felt-aia-word,
+          .felt-aia-footer-done,
+          .felt-aia-reason--pop,
+          .felt-aia-thumb[data-tone="up"] .felt-aia-thumb-ico,
+          .felt-aia-thumb[data-tone="down"] .felt-aia-thumb-ico {
             animation: none !important;
+          }
+          .felt-aia-ico--in,
+          .felt-aia-ico--out,
+          .felt-aia-copy-label > span,
+          .felt-aia-regen-ico {
+            transition: opacity 120ms linear !important;
+            transform: none !important;
+            filter: none !important;
           }
         }
 
         @keyframes felt-aia-pop {
           from { opacity: 0; filter: blur(3px); transform: scale(0.94); }
           to { opacity: 1; filter: blur(0); transform: scale(1); }
+        }
+        @keyframes felt-aia-block {
+          from { opacity: 0; transform: translateY(4px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes felt-aia-word-in {
+          from { opacity: 0; filter: blur(3px); }
+          to { opacity: 1; filter: blur(0); }
+        }
+        @keyframes felt-aia-settle {
+          from { opacity: 0; transform: translateY(4px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes felt-aia-thumb-up {
+          0% { transform: scale(1) rotate(0deg); }
+          45% { transform: scale(1.2) rotate(-10deg); }
+          100% { transform: scale(1) rotate(0deg); }
+        }
+        @keyframes felt-aia-thumb-down {
+          0% { transform: scale(1) rotate(0deg); }
+          45% { transform: scale(1.2) rotate(10deg); }
+          100% { transform: scale(1) rotate(0deg); }
         }
         @keyframes felt-aia-tip {
           from { opacity: 0; filter: blur(3px); transform: translateY(4px) scale(0.95); }
