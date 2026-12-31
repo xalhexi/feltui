@@ -6,6 +6,7 @@ import { MorphButtonDemo } from './MorphButtonDemo';
 import { SplitButtonDemo } from './SplitButtonDemo';
 import { IconButtonDemo } from './IconButtonDemo';
 import { AgentApprovalDemo } from './AgentApprovalDemo';
+import { GrowthAnalyticsDemo } from './GrowthAnalyticsDemo';
 
 export const ComponentPreview: React.FC<{ item: ComponentItem }> = ({ item }) => {
   const [toggle, setToggle] = useState(true);
@@ -24,6 +25,8 @@ export const ComponentPreview: React.FC<{ item: ComponentItem }> = ({ item }) =>
       return <IconButtonDemo />;
     case 'approval-request':
       return <AgentApprovalDemo />;
+    case 'growth-analytics':
+      return <GrowthAnalyticsDemo />;
     default:
       return (
         <div className="felt-card" style={{ width: '100%', maxWidth: '380px', padding: '22px', display: 'flex', flexDirection: 'column', gap: '14px' }}>

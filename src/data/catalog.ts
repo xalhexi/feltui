@@ -285,6 +285,19 @@ export const CATALOG: CategoryGroup[] = [
       makeItem('content-resolve', 'Content resolve', 'Effects', 'Staggered blur-to-sharp entrance for newly generated blocks.'),
     ],
   },
+  {
+    id: 'blocks',
+    label: 'Blocks',
+    items: [
+      makeItem(
+        'growth-analytics',
+        'Growth analytics',
+        'Blocks',
+        'Headline numbers, traffic by source stream graph with sortable table, signup funnel, and top landing pages bar race.',
+        'New'
+      ),
+    ],
+  },
 ];
 
 export const ALL_COMPONENTS: ComponentItem[] = CATALOG.flatMap((g) => g.items);
