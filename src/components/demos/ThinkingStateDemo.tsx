@@ -156,7 +156,7 @@ function SourceChip({
       style={
         reduced
           ? undefined
-          : { animationDelay: `${Math.min(index * 85, 420)}ms` }
+          : { animationDelay: `${Math.min(index * 95, 480)}ms` }
       }
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
@@ -594,7 +594,7 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
           display: grid;
           grid-template-columns: 16px minmax(0, 1fr);
           gap: 10px;
-          animation: felt-ts-step-in 340ms var(--ease-out) both;
+          animation: felt-ts-step-in 420ms var(--ease-out) both;
         }
         .felt-ts-step--static {
           animation: none;
@@ -675,7 +675,7 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
         .felt-ts-chip-wrap {
           position: relative;
           display: inline-flex;
-          animation: felt-ts-chip-in 280ms var(--ease-spring) both;
+          animation: felt-ts-chip-in 340ms var(--ease-spring) both;
         }
         .felt-ts-chip {
           display: inline-flex;
@@ -760,7 +760,7 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
           text-overflow: ellipsis;
           pointer-events: none;
           transform-origin: bottom left;
-          animation: felt-ts-tip-in 150ms var(--ease-out) both;
+          animation: felt-ts-tip-in 180ms var(--ease-out) both;
         }
         [dir="rtl"] .felt-ts-tooltip {
           transform-origin: bottom right;
@@ -771,7 +771,7 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
 
         .felt-ts-check {
           display: inline-flex;
-          animation: felt-ts-check-pop 360ms var(--ease-spring) both;
+          animation: felt-ts-check-pop 400ms var(--ease-spring) both;
         }
         .felt-ts-check--static {
           animation: none;
@@ -864,24 +864,24 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
           50% { transform: scale(1.22); opacity: 0.72; }
         }
         @keyframes felt-ts-step-in {
-          from { opacity: 0; transform: translateY(6px); }
-          to { opacity: 1; transform: translateY(0); }
+          from { opacity: 0; filter: blur(4px); transform: translateY(8px); }
+          to { opacity: 1; filter: blur(0); transform: translateY(0); }
         }
         @keyframes felt-ts-line-grow {
           from { transform: scaleY(0); }
           to { transform: scaleY(1); }
         }
         @keyframes felt-ts-chip-in {
-          from { opacity: 0; transform: scale(0.9); }
-          to { opacity: 1; transform: scale(1); }
+          from { opacity: 0; filter: blur(4px); transform: scale(0.92); }
+          to { opacity: 1; filter: blur(0); transform: scale(1); }
         }
         @keyframes felt-ts-tip-in {
-          from { opacity: 0; transform: translateY(3px) scale(0.95); }
-          to { opacity: 1; transform: translateY(0) scale(1); }
+          from { opacity: 0; filter: blur(3px); transform: translateY(4px) scale(0.95); }
+          to { opacity: 1; filter: blur(0); transform: translateY(0) scale(1); }
         }
         @keyframes felt-ts-check-pop {
-          from { opacity: 0; transform: scale(0.9); }
-          to { opacity: 1; transform: scale(1); }
+          from { opacity: 0; filter: blur(3px); transform: scale(0.9); }
+          to { opacity: 1; filter: blur(0); transform: scale(1); }
         }
         @keyframes felt-ts-check-draw {
           to { stroke-dashoffset: 0; }
@@ -996,7 +996,7 @@ export const ThinkingStateDemo: React.FC = () => {
       <ThinkingState
         key={`${dataMode}-${replayKey}-${collapseOnDone}-${loop}`}
         steps={activeSteps}
-        stepMs={1800}
+        stepMs={2000}
         collapseOnDone={collapseOnDone}
         loop={loop}
         onDone={(secs) => setLastDoneSeconds(secs)}
