@@ -147,6 +147,18 @@ export const CATALOG: CategoryGroup[] = [
           { name: 'onDecision', type: '(d: "once" | "always" | "deny") => void', defaultVal: '—', description: 'Callback when user approves or denies.' },
         ]
       ),
+      makeItem(
+        'plan-card',
+        'Plan card',
+        'AI Agents',
+        'Numbered agent plan with app glyphs, source stack, time/credit estimate, inline step editing, and live run highlight.',
+        'New',
+        [
+          { name: 'title', type: 'string', defaultVal: '"Prep the Figma renewal brief"', description: 'Plan title next to the dot-matrix icon.' },
+          { name: 'steps', type: 'PlanStep[]', defaultVal: '5 steps', description: 'Numbered steps with app glyph, detail, minutes, and credits.' },
+          { name: 'defaultStatus', type: '"drafting" | "ready" | "running" | "done"', defaultVal: '"drafting"', description: 'Initial plan lifecycle state.' },
+        ]
+      ),
       makeItem('agent-run-card', 'Agent run card', 'AI Agents', 'Live run timeline with step checkmarks, elapsed timers, and streaming tool output.', 'New'),
       makeItem('tool-call-stream', 'Tool call stream', 'AI Agents', 'Collapsible JSON argument and result viewer for MCP and function calls.'),
       makeItem('context-meter', 'Context meter', 'AI Agents', 'Token budget pill with smooth spring fill and compaction threshold marker.'),

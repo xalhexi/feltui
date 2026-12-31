@@ -49,6 +49,7 @@
 }
 
 html.dark {
+  color-scheme: dark;
   --page-bg: #0b0b0c;
   --stage-bg: #131315;
   --stage-border: rgba(255, 255, 255, 0.08);

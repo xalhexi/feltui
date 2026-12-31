@@ -6,6 +6,7 @@ import { MorphButtonDemo } from './MorphButtonDemo';
 import { SplitButtonDemo } from './SplitButtonDemo';
 import { IconButtonDemo } from './IconButtonDemo';
 import { AgentApprovalDemo } from './AgentApprovalDemo';
+import { PlanCardDemo } from './PlanCardDemo';
 import { GrowthAnalyticsDemo } from './GrowthAnalyticsDemo';
 
 export const ComponentPreview: React.FC<{ item: ComponentItem }> = ({ item }) => {
@@ -25,6 +26,8 @@ export const ComponentPreview: React.FC<{ item: ComponentItem }> = ({ item }) =>
       return <IconButtonDemo />;
     case 'approval-request':
       return <AgentApprovalDemo />;
+    case 'plan-card':
+      return <PlanCardDemo />;
     case 'growth-analytics':
       return <GrowthAnalyticsDemo />;
     default:
