@@ -10,6 +10,8 @@ import { PlanCardDemo } from './PlanCardDemo';
 import { ThinkingStateDemo } from './ThinkingStateDemo';
 import { AiAnswerDemo } from './AiAnswerDemo';
 import { CacheFlowDemo } from './CacheFlowDemo';
+import { CodebaseMigrationDemo } from './CodebaseMigrationDemo';
+import { ModelUsageDemo } from './ModelUsageDemo';
 import { GrowthAnalyticsDemo } from './GrowthAnalyticsDemo';
 
 export const ComponentPreview: React.FC<{ item: ComponentItem }> = ({ item }) => {
@@ -37,6 +39,10 @@ export const ComponentPreview: React.FC<{ item: ComponentItem }> = ({ item }) =>
       return <AiAnswerDemo />;
     case 'cache-flow':
       return <CacheFlowDemo />;
+    case 'codebase-migration':
+      return <CodebaseMigrationDemo />;
+    case 'model-usage':
+      return <ModelUsageDemo />;
     case 'growth-analytics':
       return <GrowthAnalyticsDemo />;
     default:

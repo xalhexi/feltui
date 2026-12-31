@@ -183,6 +183,47 @@ export const CATALOG: CategoryGroup[] = [
       ),
       makeItem('agent-run-card', 'Agent run card', 'AI Agents', 'Live run timeline with step checkmarks, elapsed timers, and streaming tool output.', 'New'),
       makeItem(
+        'model-usage',
+        'Model usage',
+        'AI Agents',
+        "How much each AI company's models were used – one stacked bar per company with a segment per model, switch between tokens, cost and requests, and see what it all went into.",
+        'New',
+        [
+          { name: 'providers', type: 'ModelProviderUsage[]', defaultVal: '—', description: 'Each { id, name, models: { id, name, tokens, cost, requests, tone? }[] }.' },
+          { name: 'breakdown', type: 'UsageCategory[]', defaultVal: '[]', description: 'Optional workload categories { id, label, tokens, cost, requests }.' },
+          { name: 'metric / onMetricChange', type: '"tokens" | "cost" | "requests"', defaultVal: '"tokens"', description: 'Controlled metric and change handler.' },
+          { name: 'title / subtitle', type: 'string', defaultVal: '"Model usage"', description: 'Card title and period subtitle.' },
+          { name: 'className', type: 'string', defaultVal: '—', description: 'Optional extra class on the root.' },
+        ],
+        `import { ModelUsage } from "@/components/feltui/model-usage";\n\nexport function TeamModelUsage() {\n  return (\n    <ModelUsage\n      providers={[\n        { id: "anthropic", name: "Anthropic", models: [{ id: "sonnet", name: "Claude 3.7 Sonnet", tokens: 58400000, cost: 742, requests: 920000 }] },\n        { id: "openai", name: "OpenAI", models: [{ id: "gpt4o", name: "GPT-4o", tokens: 34800000, cost: 512, requests: 410000 }] },\n      ]}\n      breakdown={[\n        { id: "coding", label: "Code generation", tokens: 64200000, cost: 890, requests: 840000 },\n      ]}\n    />\n  );\n}`,
+        [
+          'Metric switch is a WAI-ARIA radiogroup with roving tabindex and Arrow-key focus movement.',
+          'Hovering or focusing a model segment dims all other providers and segments while updating the summary readout.',
+        ]
+      ),
+      makeItem(
+        'codebase-migration',
+        'Codebase migration',
+        'AI Agents',
+        'Shows how far an agent has come with a whole codebase. Every file is a small square, in rows that follow the imports, and the work goes from the bottom row up. A file that fails turns red and lights up everything that waits for it. Let the agent try it again or take it over yourself, and the files it held back can go on.',
+        'New',
+        [
+          { name: 'files', type: 'MigrationFile[]', defaultVal: '—', description: 'Each { id, path, row, deps?, status, error? }; rows render bottom-up from row 0.' },
+          { name: 'rowLabels', type: 'string[]', defaultVal: '["L0", ...]', description: 'Optional layer names indexed by row number.' },
+          { name: 'title / subtitle', type: 'string', defaultVal: '"Codebase migration"', description: 'Card title and migration target subtitle.' },
+          { name: 'onRetry', type: '(fileId: string) => void', defaultVal: '—', description: 'Called when the user asks the agent to retry a failed file.' },
+          { name: 'onTakeOver', type: '(fileId: string) => void', defaultVal: '—', description: 'Called when the user takes over a failed file to unblock dependents.' },
+          { name: 'onReset', type: '() => void', defaultVal: '—', description: 'Optional reset callback shown in the header.' },
+          { name: 'className', type: 'string', defaultVal: '—', description: 'Optional extra class on the root.' },
+        ],
+        `import { CodebaseMigration } from "@/components/feltui/codebase-migration";\n\nexport function StrictTsMigration() {\n  return (\n    <CodebaseMigration\n      subtitle="TypeScript strict"\n      rowLabels={["Core", "API", "Features", "App"]}\n      files={[\n        { id: "env", path: "lib/env.ts", row: 0, status: "done" },\n        { id: "auth", path: "api/auth.ts", row: 1, deps: ["env"], status: "failed", error: "Type mismatch" },\n        { id: "gate", path: "features/AuthGate.tsx", row: 2, deps: ["auth"], status: "blocked" },\n      ]}\n      onRetry={(id) => retryFile(id)}\n      onTakeOver={(id) => takeOverFile(id)}\n    />\n  );\n}`,
+        [
+          'Every file square is a native button with aria-label, aria-pressed, and :focus-visible ring.',
+          'Failed files highlight all transitive dependents and dim unrelated squares.',
+          'Status changes announce politely via a persistent role="status" live region; respects prefers-reduced-motion.',
+        ]
+      ),
+      makeItem(
         'cache-flow',
         'Cache flow',
         'AI Agents',
