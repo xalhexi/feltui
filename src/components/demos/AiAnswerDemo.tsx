@@ -10,77 +10,93 @@ import {
   ThumbsUp,
 } from 'lucide-react';
 
-export interface AiSource {
-  id: string;
+export interface AnswerSource {
   title: string;
-  domain: string;
-  href: string;
-  snippet: string;
+  name: string;
+  href?: string;
+  icon?: React.ReactNode;
+  snippet?: string;
 }
 
-export interface AiAnswerRun {
-  text: string;
-  sources: AiSource[];
-  followUps: string[];
-}
-
-export interface AiAnswerProps {
+export interface AIAnswerProps {
+  question?: string;
+  sources: AnswerSource[];
   answer: string;
-  sources: AiSource[];
+  streaming?: boolean;
+  animate?: boolean;
+  speed?: number;
   followUps?: string[];
-  streamMs?: number;
-  onRegenerate?: () => void;
   onFollowUp?: (question: string) => void;
-  onFeedback?: (value: 'up' | 'down' | null) => void;
+  onRegenerate?: () => void;
+  onStop?: () => void;
+  onFeedback?: (value: 'up' | 'down', reason?: string) => void;
+  feedbackReasons?: string[];
+  onCopy?: (text: string) => void;
+  framed?: boolean;
   className?: string;
 }
 
-const DEFAULT_SOURCES: AiSource[] = [
+const DEFAULT_SOURCES: AnswerSource[] = [
   {
-    id: '1',
-    title: 'Stacks CRM · Figma Seat Usage Q4',
-    domain: 'crm.feltui.dev',
-    href: 'https://crm.feltui.dev/accounts/figma',
-    snippet: 'Active seats grew from 142 to 168 (+18.3%) between July and November across Design and Product.',
+    name: 'Notion',
+    title: 'Offsite plan – shortlist and budget',
+    href: 'https://notion.so/feltui/offsite-lisbon',
+    snippet: '12-person budget cap: €3,200 for lodging. Alfama and Chiado shortlisted for quiet mornings and walkability.',
   },
   {
-    id: '2',
-    title: 'FY26 Enterprise Renewal Playbook',
-    domain: 'handbook.feltui.dev',
-    href: 'https://handbook.feltui.dev/renewals',
-    snippet: 'Accounts above 15% seat growth qualify for a 7% multi-year uplift cap when signed before Dec 31.',
+    name: 'Slack',
+    title: '#team-offsite – who can make which dates',
+    href: 'https://slack.com/archives/team-offsite',
+    snippet: '14–16 May works for all 12 team members; Jonas lands late on May 14 and joins full-day on May 15.',
   },
   {
-    id: '3',
-    title: 'Zendesk #4812 · SAML SSO Escalation',
-    domain: 'support.feltui.dev',
-    href: 'https://support.feltui.dev/tickets/4812',
-    snippet: 'Resolved on Oct 24 after IdP metadata refresh; customer confirmed zero remaining login blockers.',
+    name: 'Wikipedia',
+    title: 'Alfama – the oldest district of Lisbon',
+    href: 'https://en.wikipedia.org/wiki/Alfama',
+    snippet: 'Historic hillside neighborhood known for narrow pedestrian alleys, morning calm, and river viewpoints.',
+  },
+  {
+    name: 'Airbnb',
+    title: 'Two linked Alfama townhouses (12 guests)',
+    href: 'https://airbnb.com/rooms/alfama-linked',
+    snippet: '€2,880 total for 3 nights (May 14–17) — ~20% under the hotel quote. Only one May weekend remains open.',
+  },
+  {
+    name: 'Google Flights',
+    title: 'BER & MUC → LIS non-stop morning arrivals',
+    href: 'https://flights.google.com/lisbon-may',
+    snippet: 'Direct flights from Berlin and Munich land in Lisbon before 10:30 AM local time.',
+  },
+  {
+    name: 'Hotel Alma',
+    title: 'Chiado group block quote (12 rooms)',
+    href: 'https://hotelalma.example.com/quote',
+    snippet: 'Quoted €3,620 for 3 nights excluding breakfast and meeting room.',
   },
 ];
 
-const DEFAULT_ANSWER =
-  'Figma’s renewal looks healthy overall: active seats grew 18.3% since July to 168 seats [1], putting them above the 15% expansion threshold for the 7% multi-year uplift cap [2].\n\nTheir only open escalation—SAML SSO metadata drift—was resolved on October 24 with no remaining blockers [3]. Recommend leading with a 2-year lock at 175 seats before December 31 [2].';
+const DEFAULT_ANSWER = `**Alfama** is the best fit for the 12-person offsite: walkable, quiet in the mornings and inside the budget you set [1,3].
 
-const FOLLOW_UP_RUNS: Record<string, AiAnswerRun> = {
-  'Draft the 2-year renewal email': {
-    text: 'Subject: Figma × FeltUI — 2-year renewal options\n\nHi Maya, with your team up 18.3% to 168 seats [1], we can lock in a 2-year agreement at 175 seats with a 7% uplift cap if finalized before Dec 31 [2]. Happy to send the order form whenever you’re ready.',
-    sources: DEFAULT_SOURCES.slice(0, 2),
-    followUps: ['Compare 1-year vs 2-year ARR', 'Summarize SSO resolution for QBR'],
-  },
-  'Compare 1-year vs 2-year ARR': {
-    text: 'At 175 seats, a 1-year renewal projects $147,000 ARR with standard 12% uplift next cycle, whereas the 2-year lock holds the 7% cap [2] and saves $14,200 over 24 months while locking in current seat expansion [1].',
-    sources: DEFAULT_SOURCES.slice(0, 2),
-    followUps: ['Draft the 2-year renewal email', 'Summarize SSO resolution for QBR'],
-  },
-  'Summarize SSO resolution for QBR': {
-    text: 'On Oct 24, Engineering refreshed the SAML IdP metadata certificate on Zendesk #4812, restoring single sign-on for all 168 seats with zero repeat tickets since [1][3].',
-    sources: [DEFAULT_SOURCES[0], DEFAULT_SOURCES[2]],
-    followUps: ['Draft the 2-year renewal email', 'Compare 1-year vs 2-year ARR'],
-  },
+- **Dates:** 14–16 May works for everyone, Jonas joins on day two [2].
+- **Stay:** two linked houses in Alfama come to €2,880 for three nights, about 20% less than the hotel [4,6].
+- **Flights:** direct flights from Berlin and Munich land before 10:30, so day one can start after lunch [5].
+
+Book the houses this week – only one May weekend is still free [4].`;
+
+const FOLLOW_UP_ANSWERS: Record<string, string> = {
+  'Compare the houses with the hotel': `The **two linked Alfama houses** come to €2,880 for three nights (€240/person), compared to **€3,620** at Hotel Alma in Chiado [4,6].
+
+- **Savings:** €740 (~20% lower) while keeping all 12 people together in shared kitchen/living space [4].
+- **Trade-off:** Hotel Alma includes 24h front desk, whereas the Alfama houses require booking this week before the last May weekend sells out [4,6].`,
+  'Draft a three-day agenda': `Here is a balanced **14–16 May** schedule around morning arrivals and quiet Alfama mornings [2,3]:
+
+- **Day 1 (May 14):** Berlin & Munich flights land before 10:30; check-in, light lunch, and afternoon roadmap kickoff [5].
+- **Day 2 (May 15):** Jonas joins for morning deep-dive workshops, afternoon walking tour in Alfama, and team dinner [2,3].
+- **Day 3 (May 16):** Morning retro, Q3 commitments, and late-afternoon departures [1].`,
 };
 
-const DEFAULT_FOLLOW_UPS = Object.keys(FOLLOW_UP_RUNS);
+const DEFAULT_FOLLOW_UPS = Object.keys(FOLLOW_UP_ANSWERS);
+const DEFAULT_REASONS = ['Not accurate', 'Wrong source', 'Too long', 'Out of date'];
 
 function usePrefersReducedMotion() {
   const [reduced, setReduced] = useState(() =>
@@ -96,82 +112,196 @@ function usePrefersReducedMotion() {
   return reduced;
 }
 
-type Token =
-  | { type: 'text'; value: string }
-  | { type: 'cite'; id: string };
-
-function tokenizeAnswer(text: string): Token[] {
-  const parts = text.split(/(\[\d+\])/g);
-  return parts
-    .filter((p) => p.length > 0)
-    .map((p) => {
-      const m = p.match(/^\[(\d+)\]$/);
-      return m ? { type: 'cite', id: m[1] } : { type: 'text', value: p };
+function useIsNarrowContainer(ref: React.RefObject<HTMLDivElement | null>, breakpoint = 480) {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width ?? breakpoint + 1;
+      setNarrow(w < breakpoint);
     });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref, breakpoint]);
+  return narrow;
 }
 
-export const AiAnswer: React.FC<AiAnswerProps> = ({
-  answer,
+type InlineToken =
+  | { type: 'text'; value: string }
+  | { type: 'bold'; value: string }
+  | { type: 'cite'; ids: number[] };
+
+type BlockNode =
+  | { type: 'paragraph'; tokens: InlineToken[] }
+  | { type: 'list'; items: InlineToken[][] };
+
+function parseInline(text: string): InlineToken[] {
+  const tokens: InlineToken[] = [];
+  const regex = /(\*\*[^*]+\*\*|\[\d+(?:\s*,\s*\d+)*\])/g;
+  let last = 0;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(text)) !== null) {
+    if (match.index > last) {
+      tokens.push({ type: 'text', value: text.slice(last, match.index) });
+    }
+    const raw = match[0];
+    if (raw.startsWith('**') && raw.endsWith('**')) {
+      tokens.push({ type: 'bold', value: raw.slice(2, -2) });
+    } else if (raw.startsWith('[') && raw.endsWith(']')) {
+      const ids = raw
+        .slice(1, -1)
+        .split(',')
+        .map((n) => parseInt(n.trim(), 10))
+        .filter((n) => !Number.isNaN(n) && n > 0);
+      if (ids.length > 0) tokens.push({ type: 'cite', ids });
+    }
+    last = regex.lastIndex;
+  }
+  if (last < text.length) {
+    tokens.push({ type: 'text', value: text.slice(last) });
+  }
+  return tokens;
+}
+
+function parseMarkdownBlocks(text: string): BlockNode[] {
+  const lines = text.split('\n');
+  const blocks: BlockNode[] = [];
+  let currentPara: string[] = [];
+  let currentList: string[] = [];
+
+  const flushPara = () => {
+    if (currentPara.length > 0) {
+      blocks.push({ type: 'paragraph', tokens: parseInline(currentPara.join(' ')) });
+      currentPara = [];
+    }
+  };
+  const flushList = () => {
+    if (currentList.length > 0) {
+      blocks.push({ type: 'list', items: currentList.map((item) => parseInline(item)) });
+      currentList = [];
+    }
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trimEnd();
+    if (line.trim() === '') {
+      flushPara();
+      flushList();
+    } else if (line.trimStart().startsWith('- ')) {
+      flushPara();
+      currentList.push(line.trimStart().slice(2));
+    } else {
+      flushList();
+      currentPara.push(line.trim());
+    }
+  }
+  flushPara();
+  flushList();
+  return blocks;
+}
+
+function stripMarkupForCopy(answer: string, sources: AnswerSource[]): string {
+  const clean = answer
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\[(\d+(?:\s*,\s*\d+)*)\]/g, '[$1]')
+    .trim();
+  if (sources.length === 0) return clean;
+  const list = sources
+    .map((s, i) => `[${i + 1}] ${s.name} — ${s.title}${s.href ? ` (${s.href})` : ''}`)
+    .join('\n');
+  return `${clean}\n\nSources:\n${list}`;
+}
+
+export const AIAnswer: React.FC<AIAnswerProps> = ({
+  question,
   sources,
+  answer,
+  streaming = false,
+  animate = true,
+  speed = 38,
   followUps = [],
-  streamMs = 22,
-  onRegenerate,
   onFollowUp,
+  onRegenerate,
+  onStop,
   onFeedback,
+  feedbackReasons = DEFAULT_REASONS,
+  onCopy,
+  framed = false,
   className = '',
 }) => {
   const reduced = usePrefersReducedMotion();
   const rootRef = useRef<HTMLDivElement>(null);
-  const popoverId = useId();
+  const isNarrow = useIsNarrowContainer(rootRef, 480);
+  const shouldAnimate = animate && !reduced;
 
-  const [charCount, setCharCount] = useState<number>(() => (reduced ? answer.length : 0));
-  const [streaming, setStreaming] = useState<boolean>(() => !reduced && answer.length > 0);
-  const [activeCite, setActiveCite] = useState<{ id: string; key: string } | null>(null);
-  const [hoveredSourceId, setHoveredSourceId] = useState<string | null>(null);
+  const words = useMemo(() => answer.match(/\S+\s*/g) ?? [], [answer]);
+  const [revealedWords, setRevealedWords] = useState<number>(() =>
+    shouldAnimate ? 0 : words.length
+  );
+  const [stoppedByUser, setStoppedByUser] = useState(false);
+  const [sourcesExpanded, setSourcesExpanded] = useState(false);
+  const [hoveredIds, setHoveredIds] = useState<number[]>([]);
+  const [openCite, setOpenCite] = useState<{ key: string; ids: number[] } | null>(null);
   const [copied, setCopied] = useState(false);
   const [feedback, setFeedback] = useState<'up' | 'down' | null>(null);
+  const [selectedReason, setSelectedReason] = useState<string | null>(null);
+  const [liveAnnouncement, setLiveAnnouncement] = useState('');
+  const [elapsedSec, setElapsedSec] = useState<number | null>(() =>
+    shouldAnimate ? null : Math.max(0.8, Number((words.length / Math.max(1, speed)).toFixed(1)))
+  );
 
-  const sourceMap = useMemo(() => {
-    const map = new Map<string, AiSource>();
-    sources.forEach((s) => map.set(s.id, s));
-    return map;
-  }, [sources]);
+  const startTimeRef = useRef<number>(Date.now());
+  const prevAnswerRef = useRef<string>(answer);
+  const popoverId = useId();
 
-  // Reset stream when answer changes
   useEffect(() => {
-    setActiveCite(null);
-    setCopied(false);
-    if (reduced || answer.length === 0) {
-      setCharCount(answer.length);
-      setStreaming(false);
+    const prev = prevAnswerRef.current;
+    prevAnswerRef.current = answer;
+    const isGrowing = answer.startsWith(prev) && prev.length > 0;
+
+    if (!shouldAnimate) {
+      setRevealedWords(words.length);
+      setElapsedSec(Math.max(0.8, Number((words.length / Math.max(1, speed)).toFixed(1))));
       return;
     }
-    setCharCount(0);
-    setStreaming(true);
-  }, [answer, reduced]);
 
-  // Stream text chunk by chunk
+    if (!isGrowing) {
+      startTimeRef.current = Date.now();
+      setRevealedWords(0);
+      setStoppedByUser(false);
+      setOpenCite(null);
+      setCopied(false);
+      setFeedback(null);
+      setSelectedReason(null);
+      setElapsedSec(null);
+    }
+  }, [answer, shouldAnimate, words.length, speed]);
+
   useEffect(() => {
-    if (!streaming || reduced) return;
-    if (charCount >= answer.length) {
-      setStreaming(false);
+    if (!shouldAnimate || stoppedByUser) return;
+    if (revealedWords >= words.length) {
+      if (!streaming && elapsedSec === null) {
+        const secs = Math.max(0.6, Number(((Date.now() - startTimeRef.current) / 1000).toFixed(1)));
+        setElapsedSec(secs);
+      }
       return;
     }
-    const timer = window.setTimeout(() => {
-      setCharCount((c) => Math.min(answer.length, c + 4));
-    }, streamMs);
-    return () => window.clearTimeout(timer);
-  }, [streaming, charCount, answer.length, streamMs, reduced]);
+    const delay = Math.max(12, Math.round(1000 / Math.max(1, speed)));
+    const t = window.setTimeout(() => {
+      setRevealedWords((c) => Math.min(words.length, c + 1));
+    }, delay);
+    return () => window.clearTimeout(t);
+  }, [shouldAnimate, stoppedByUser, revealedWords, words.length, speed, streaming, elapsedSec]);
 
-  // Close citation preview on Escape or outside pointerdown
   useEffect(() => {
-    if (!activeCite) return;
+    if (!openCite) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setActiveCite(null);
+      if (e.key === 'Escape') setOpenCite(null);
     };
     const onPointer = (e: PointerEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
-        setActiveCite(null);
+        setOpenCite(null);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -180,265 +310,446 @@ export const AiAnswer: React.FC<AiAnswerProps> = ({
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('pointerdown', onPointer);
     };
-  }, [activeCite]);
+  }, [openCite]);
 
-  const handleStopStream = () => {
-    setCharCount(answer.length);
-    setStreaming(false);
+  const isWriting = !stoppedByUser && (streaming || (shouldAnimate && revealedWords < words.length));
+  const visibleAnswer = shouldAnimate && !stoppedByUser
+    ? words.slice(0, revealedWords).join('')
+    : answer;
+
+  const blocks = useMemo(() => parseMarkdownBlocks(visibleAnswer), [visibleAnswer]);
+
+  const maxVisibleCards = isNarrow ? 2 : 3;
+  const hasOverflowSources = !sourcesExpanded && sources.length > maxVisibleCards;
+  const visibleSources = hasOverflowSources ? sources.slice(0, maxVisibleCards) : sources;
+  const overflowCount = Math.max(0, sources.length - maxVisibleCards);
+  const overflowIds = useMemo(
+    () => sources.slice(maxVisibleCards).map((_, idx) => maxVisibleCards + idx + 1),
+    [sources, maxVisibleCards]
+  );
+
+  const activeHighlightIds = openCite?.ids ?? hoveredIds;
+  const overflowTileHighlighted =
+    hasOverflowSources && activeHighlightIds.some((id) => overflowIds.includes(id));
+
+  const handleStop = () => {
+    setStoppedByUser(true);
+    setRevealedWords(words.length);
+    const secs = Math.max(0.4, Number(((Date.now() - startTimeRef.current) / 1000).toFixed(1)));
+    setElapsedSec(secs);
+    setLiveAnnouncement('Generation stopped.');
+    onStop?.();
   };
 
   const handleCopy = async () => {
-    const plain = answer.replace(/\[(\d+)\]/g, '[$1]');
+    const formatted = stripMarkupForCopy(answer, sources);
     try {
-      await navigator.clipboard?.writeText(plain);
+      await navigator.clipboard?.writeText(formatted);
     } catch {
-      // Clipboard may be unavailable in restricted contexts
+      // Clipboard may be blocked in restricted frames
     }
     setCopied(true);
+    setLiveAnnouncement('Answer copied to clipboard.');
+    onCopy?.(formatted);
     window.setTimeout(() => setCopied(false), 1600);
   };
 
-  const handleFeedback = (next: 'up' | 'down') => {
-    const val = feedback === next ? null : next;
+  const handleThumb = (val: 'up' | 'down') => {
     setFeedback(val);
-    onFeedback?.(val);
+    if (val === 'up') {
+      setSelectedReason(null);
+      setLiveAnnouncement('Marked helpful.');
+      onFeedback?.('up');
+    } else {
+      setLiveAnnouncement('Marked not helpful. Choose an optional reason.');
+      onFeedback?.('down');
+    }
   };
 
-  const visibleText = answer.slice(0, charCount);
-  const tokens = useMemo(() => tokenizeAnswer(visibleText), [visibleText]);
-  const highlightedSourceId = activeCite?.id ?? hoveredSourceId;
+  const handlePickReason = (reason: string) => {
+    setSelectedReason(reason);
+    setLiveAnnouncement(`Feedback reason selected: ${reason}.`);
+    onFeedback?.('down', reason);
+  };
+
+  const renderInlineTokens = (tokens: InlineToken[], keyPrefix: string) =>
+    tokens.map((tok, i) => {
+      if (tok.type === 'text') {
+        return <React.Fragment key={`${keyPrefix}-t-${i}`}>{tok.value}</React.Fragment>;
+      }
+      if (tok.type === 'bold') {
+        return <strong key={`${keyPrefix}-b-${i}`}>{tok.value}</strong>;
+      }
+
+      const citeKey = `${keyPrefix}-c-${i}`;
+      const primarySrc = sources[tok.ids[0] - 1];
+      const extraCount = tok.ids.length - 1;
+      const chipLabel = primarySrc
+        ? extraCount > 0
+          ? `${primarySrc.name} +${extraCount}`
+          : primarySrc.name
+        : tok.ids.join(',');
+      const isHighlighted = tok.ids.some((id) => activeHighlightIds.includes(id));
+      const isOpen = openCite?.key === citeKey;
+
+      return (
+        <span key={citeKey} className="felt-aia-cite-wrap">
+          <button
+            type="button"
+            className={shouldAnimate ? 'felt-aia-cite felt-aia-cite--pop' : 'felt-aia-cite'}
+            aria-label={`Source: ${tok.ids.map((id) => sources[id - 1]?.name ?? id).join(', ')}`}
+            aria-expanded={isOpen}
+            aria-describedby={isOpen ? popoverId : undefined}
+            data-highlighted={isHighlighted || isOpen ? 'true' : 'false'}
+            onMouseEnter={() => setHoveredIds(tok.ids)}
+            onMouseLeave={() => setHoveredIds([])}
+            onClick={() => setOpenCite(isOpen ? null : { key: citeKey, ids: tok.ids })}
+          >
+            {chipLabel}
+          </button>
+
+          {isOpen && (
+            <div id={popoverId} role="tooltip" className="felt-aia-popover">
+              {tok.ids.map((id) => {
+                const s = sources[id - 1];
+                if (!s) return null;
+                return (
+                  <div key={id} className="felt-aia-popover-item">
+                    <div className="felt-aia-popover-head">
+                      <span className="felt-aia-badge">{id}</span>
+                      <span className="felt-aia-popover-name">{s.name}</span>
+                    </div>
+                    <div className="felt-aia-popover-title">{s.title}</div>
+                    {s.snippet && <p className="felt-aia-popover-snippet">{s.snippet}</p>}
+                    {s.href && (
+                      <a href={s.href} target="_blank" rel="noreferrer" className="felt-aia-popover-link">
+                        Open source
+                        <ArrowUpRight size={12} aria-hidden="true" />
+                      </a>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </span>
+      );
+    });
 
   return (
-    <div ref={rootRef} className={`felt-aa-root ${className}`.trim()}>
+    <article
+      ref={rootRef}
+      className={`felt-aia-root ${framed ? 'felt-aia-root--framed' : ''} ${className}`.trim()}
+    >
+      {question && <h3 className="felt-aia-question">{question}</h3>}
+
       {sources.length > 0 && (
-        <div className="felt-aa-sources" role="list" aria-label="Sources">
-          {sources.map((src, idx) => {
-            const isHighlighted = highlightedSourceId === src.id;
-            return (
-              <a
-                key={src.id}
-                role="listitem"
-                href={src.href}
-                target="_blank"
-                rel="noreferrer"
-                title={src.title}
-                data-highlighted={isHighlighted ? 'true' : 'false'}
-                className={reduced ? 'felt-aa-source-card felt-aa-source-card--static' : 'felt-aa-source-card'}
-                style={reduced ? undefined : { animationDelay: `${Math.min(idx * 65, 260)}ms` }}
-                onMouseEnter={() => setHoveredSourceId(src.id)}
-                onMouseLeave={() => setHoveredSourceId(null)}
-              >
-                <div className="felt-aa-source-top">
-                  <span className="felt-aa-source-idx">{src.id}</span>
-                  <Globe size={11} aria-hidden="true" style={{ color: 'var(--fg-muted)', flexShrink: 0 }} />
-                  <span className="felt-aa-source-domain">{src.domain}</span>
-                </div>
-                <div className="felt-aa-source-title">{src.title}</div>
-              </a>
-            );
-          })}
-        </div>
-      )}
+        <section aria-label="Sources" className="felt-aia-sources-section">
+          <div className="felt-aia-section-label">
+            {isWriting ? `Reading ${sources.length} sources` : 'Sources'}
+          </div>
+          <div className="felt-aia-sources-grid">
+            {visibleSources.map((src, idx) => {
+              const sourceNum = idx + 1;
+              const isLit = activeHighlightIds.includes(sourceNum);
+              const CardTag = src.href ? 'a' : 'div';
+              return (
+                <CardTag
+                  key={`${src.name}-${sourceNum}`}
+                  {...(src.href ? { href: src.href, target: '_blank', rel: 'noreferrer' } : {})}
+                  title={src.title}
+                  data-highlighted={isLit ? 'true' : 'false'}
+                  className={shouldAnimate ? 'felt-aia-source-card felt-aia-source-card--pop' : 'felt-aia-source-card'}
+                  style={shouldAnimate ? { animationDelay: `${Math.min(idx * 65, 260)}ms` } : undefined}
+                  onMouseEnter={() => setHoveredIds([sourceNum])}
+                  onMouseLeave={() => setHoveredIds([])}
+                >
+                  <div className="felt-aia-source-top">
+                    <span className="felt-aia-source-brand">
+                      {src.icon ?? <Globe size={11} aria-hidden="true" style={{ color: 'var(--fg-muted)' }} />}
+                      <span>{src.name}</span>
+                    </span>
+                    <span className="felt-aia-badge">{sourceNum}</span>
+                  </div>
+                  <div className="felt-aia-source-title">{src.title}</div>
+                </CardTag>
+              );
+            })}
 
-      <div className="felt-aa-body" aria-live="polite">
-        {tokens.map((tok, i) => {
-          if (tok.type === 'text') {
-            return <React.Fragment key={i}>{tok.value}</React.Fragment>;
-          }
-          const src = sourceMap.get(tok.id);
-          const citeKey = `${tok.id}-${i}`;
-          const isOpen = activeCite?.key === citeKey;
-
-          return (
-            <span key={citeKey} className="felt-aa-cite-wrap">
+            {hasOverflowSources && (
               <button
                 type="button"
-                className="felt-aa-cite"
-                aria-expanded={isOpen}
-                aria-controls={isOpen ? popoverId : undefined}
-                aria-label={src ? `Preview source ${tok.id}: ${src.title}` : `Source ${tok.id}`}
-                data-active={isOpen ? 'true' : 'false'}
-                onMouseEnter={() => setHoveredSourceId(tok.id)}
-                onMouseLeave={() => setHoveredSourceId(null)}
-                onClick={() => setActiveCite(isOpen ? null : { id: tok.id, key: citeKey })}
+                className={shouldAnimate ? 'felt-aia-more-tile felt-aia-source-card--pop' : 'felt-aia-more-tile'}
+                data-highlighted={overflowTileHighlighted ? 'true' : 'false'}
+                onMouseEnter={() => setHoveredIds(overflowIds)}
+                onMouseLeave={() => setHoveredIds([])}
+                onClick={() => setSourcesExpanded(true)}
               >
-                {tok.id}
+                <span className="felt-aia-more-num">+{overflowCount}</span>
+                <span className="felt-aia-more-label">more</span>
               </button>
+            )}
+          </div>
+        </section>
+      )}
 
-              {isOpen && src && (
-                <div id={popoverId} role="region" aria-label={src.title} className="felt-aa-popover">
-                  <div className="felt-aa-popover-head">
-                    <span className="felt-aa-source-idx">{src.id}</span>
-                    <span className="felt-aa-popover-domain">{src.domain}</span>
-                  </div>
-                  <div className="felt-aa-popover-title">{src.title}</div>
-                  <p className="felt-aa-popover-snippet">{src.snippet}</p>
-                  <a
-                    href={src.href}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="felt-aa-popover-link"
-                  >
-                    Open source
-                    <ArrowUpRight size={12} aria-hidden="true" />
-                  </a>
-                </div>
-              )}
-            </span>
-          );
-        })}
+      <section className="felt-aia-answer-section" aria-busy={isWriting}>
+        <div className="felt-aia-section-label">Answer</div>
+        <div className="felt-aia-prose">
+          {blocks.map((block, bIdx) => {
+            const isLastBlock = bIdx === blocks.length - 1;
+            if (block.type === 'list') {
+              return (
+                <ul key={bIdx} className="felt-aia-list">
+                  {block.items.map((itemTokens, lIdx) => {
+                    const isLastItem = isLastBlock && lIdx === block.items.length - 1;
+                    return (
+                      <li key={lIdx}>
+                        {renderInlineTokens(itemTokens, `b${bIdx}-l${lIdx}`)}
+                        {isWriting && isLastItem && <span className="felt-aia-pulse-dot" aria-hidden="true" />}
+                      </li>
+                    );
+                  })}
+                </ul>
+              );
+            }
+            return (
+              <p key={bIdx} className="felt-aia-para">
+                {renderInlineTokens(block.tokens, `b${bIdx}`)}
+                {isWriting && isLastBlock && <span className="felt-aia-pulse-dot" aria-hidden="true" />}
+              </p>
+            );
+          })}
+          {blocks.length === 0 && isWriting && <span className="felt-aia-pulse-dot" aria-hidden="true" />}
+        </div>
+      </section>
 
-        {streaming && !reduced && <span className="felt-aa-cursor" aria-hidden="true" />}
-      </div>
+      {!isWriting && followUps.length > 0 && (
+        <section className="felt-aia-followups-section" aria-label="Related">
+          <div className="felt-aia-section-label">Related</div>
+          <div className="felt-aia-followups">
+            {followUps.map((q, idx) => (
+              <button
+                key={q}
+                type="button"
+                className={shouldAnimate ? 'felt-aia-followup felt-aia-followup--pop' : 'felt-aia-followup'}
+                style={shouldAnimate ? { animationDelay: `${Math.min(idx * 75, 225)}ms` } : undefined}
+                onClick={() => onFollowUp?.(q)}
+              >
+                <span>{q}</span>
+                <ArrowUpRight size={12} aria-hidden="true" style={{ color: 'var(--fg-muted)', flexShrink: 0 }} />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
-      <div className="felt-aa-actions">
-        {streaming ? (
+      <footer className="felt-aia-footer">
+        {isWriting ? (
           <button
             type="button"
             className="felt-btn felt-btn--secondary felt-btn--sm"
-            onClick={handleStopStream}
+            onClick={handleStop}
             style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}
           >
             <Square size={11} aria-hidden="true" />
             Stop
           </button>
         ) : (
-          <div className="felt-aa-action-group">
-            <button
-              type="button"
-              className="felt-aa-icon-btn"
-              onClick={handleCopy}
-              aria-label={copied ? 'Copied answer' : 'Copy answer'}
-              title={copied ? 'Copied' : 'Copy'}
-            >
-              <span className="felt-aa-icon-swap" aria-hidden="true">
-                <Copy size={13} className={copied ? 'felt-aa-ico--out' : 'felt-aa-ico--in'} />
-                <Check size={13} className={copied ? 'felt-aa-ico--in' : 'felt-aa-ico--out'} style={{ color: 'var(--status-paid)' }} />
-              </span>
-              <span>{copied ? 'Copied' : 'Copy'}</span>
-            </button>
+          <>
+            <div className="felt-aia-action-row">
+              <button
+                type="button"
+                className="felt-aia-action-btn"
+                onClick={handleCopy}
+                aria-label={copied ? 'Copied answer' : 'Copy answer'}
+                title={copied ? 'Copied' : 'Copy'}
+              >
+                <span className="felt-aia-ico-swap" aria-hidden="true">
+                  <Copy size={13} className={copied ? 'felt-aia-ico--out' : 'felt-aia-ico--in'} />
+                  <Check size={13} className={copied ? 'felt-aia-ico--in' : 'felt-aia-ico--out'} style={{ color: 'var(--status-paid)' }} />
+                </span>
+                <span>{copied ? 'Copied' : 'Copy'}</span>
+              </button>
 
-            {onRegenerate && (
-              <button
-                type="button"
-                className="felt-aa-icon-btn"
-                onClick={onRegenerate}
-                aria-label="Regenerate answer"
-                title="Regenerate"
-              >
-                <RotateCcw size={13} aria-hidden="true" />
-                <span>Regenerate</span>
-              </button>
-            )}
+              {onRegenerate && (
+                <button
+                  type="button"
+                  className="felt-aia-action-btn"
+                  onClick={onRegenerate}
+                  aria-label="Regenerate answer"
+                >
+                  <RotateCcw size={13} aria-hidden="true" />
+                  <span>Regenerate</span>
+                </button>
+              )}
 
-            <div className="felt-aa-feedback" role="group" aria-label="Answer feedback">
-              <button
-                type="button"
-                className="felt-aa-thumb"
-                aria-label="Helpful"
-                aria-pressed={feedback === 'up'}
-                data-tone={feedback === 'up' ? 'up' : undefined}
-                onClick={() => handleFeedback('up')}
-              >
-                <ThumbsUp size={13} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="felt-aa-thumb"
-                aria-label="Not helpful"
-                aria-pressed={feedback === 'down'}
-                data-tone={feedback === 'down' ? 'down' : undefined}
-                onClick={() => handleFeedback('down')}
-              >
-                <ThumbsDown size={13} aria-hidden="true" />
-              </button>
+              <div className="felt-aia-thumbs" role="group" aria-label="Answer feedback">
+                <button
+                  type="button"
+                  className="felt-aia-thumb"
+                  aria-label="Helpful"
+                  aria-pressed={feedback === 'up'}
+                  data-tone={feedback === 'up' ? 'up' : undefined}
+                  onClick={() => handleThumb('up')}
+                >
+                  <ThumbsUp size={13} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="felt-aia-thumb"
+                  aria-label="Not helpful"
+                  aria-pressed={feedback === 'down'}
+                  data-tone={feedback === 'down' ? 'down' : undefined}
+                  onClick={() => handleThumb('down')}
+                >
+                  <ThumbsDown size={13} aria-hidden="true" />
+                </button>
+              </div>
             </div>
-          </div>
-        )}
-      </div>
 
-      {!streaming && followUps.length > 0 && (
-        <div className="felt-aa-followups" role="group" aria-label="Follow-up questions">
-          {followUps.map((q, idx) => (
-            <button
-              key={q}
-              type="button"
-              className={reduced ? 'felt-aa-followup felt-aa-followup--static' : 'felt-aa-followup'}
-              style={reduced ? undefined : { animationDelay: `${Math.min(idx * 75, 225)}ms` }}
-              onClick={() => onFollowUp?.(q)}
-            >
-              <span>{q}</span>
-              <ArrowUpRight size={12} aria-hidden="true" style={{ color: 'var(--fg-muted)', flexShrink: 0 }} />
-            </button>
-          ))}
+            {elapsedSec !== null && (
+              <span className="felt-aia-elapsed">Answered in {elapsedSec}s</span>
+            )}
+          </>
+        )}
+      </footer>
+
+      {!isWriting && feedback === 'down' && feedbackReasons.length > 0 && (
+        <div className="felt-aia-reasons" role="group" aria-label="Feedback reasons">
+          {feedbackReasons.map((reason) => {
+            const active = selectedReason === reason;
+            return (
+              <button
+                key={reason}
+                type="button"
+                className="felt-aia-reason"
+                aria-pressed={active}
+                data-active={active ? 'true' : 'false'}
+                onClick={() => handlePickReason(reason)}
+              >
+                {reason}
+              </button>
+            );
+          })}
         </div>
       )}
 
+      <div className="felt-aia-sr" role="status" aria-live="polite">
+        {liveAnnouncement}
+      </div>
+
       <style>{`
-        .felt-aa-root {
+        .felt-aia-root {
           width: 100%;
-          max-width: 560px;
+          max-width: 640px;
           min-width: 280px;
           display: flex;
           flex-direction: column;
-          gap: 14px;
+          gap: 16px;
           color: var(--fg);
           font-family: var(--font-sans);
+          container-type: inline-size;
+        }
+        .felt-aia-root--framed {
+          padding: 20px;
+          border-radius: 14px;
+          background: var(--card-bg);
+          border: 1px solid var(--card-border);
+          box-shadow: var(--card-shadow);
+          backdrop-filter: var(--card-blur);
         }
 
-        .felt-aa-sources {
+        .felt-aia-question {
+          margin: 0;
+          font-size: 1.0625rem;
+          font-weight: 600;
+          line-height: 1.35;
+          letter-spacing: -0.015em;
+          color: var(--fg);
+        }
+
+        .felt-aia-section-label {
+          font-size: 0.75rem;
+          font-weight: 500;
+          color: var(--fg-muted);
+          margin-bottom: 8px;
+          font-variant-numeric: tabular-nums;
+        }
+
+        .felt-aia-sources-grid {
           display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(152px, 1fr));
+          grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
           gap: 8px;
         }
-        .felt-aa-source-card {
+        .felt-aia-source-card,
+        .felt-aia-more-tile {
           display: flex;
           flex-direction: column;
-          gap: 5px;
+          justify-content: space-between;
+          gap: 6px;
           min-width: 0;
           padding: 9px 11px;
           border-radius: 10px;
           background: var(--card-bg);
           border: 1px solid var(--card-border);
           box-shadow: var(--card-shadow);
-          text-decoration: none;
           color: var(--fg);
+          text-decoration: none;
+          text-align: start;
+          font-family: inherit;
+          cursor: pointer;
           transition: border-color 150ms var(--ease-out), transform 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
-          animation: felt-aa-in 320ms var(--ease-out) both;
         }
-        .felt-aa-source-card--static {
-          animation: none;
+        .felt-aia-source-card--pop {
+          animation: felt-aia-pop 280ms var(--ease-spring) both;
         }
-        .felt-aa-source-card[data-highlighted="true"] {
+        .felt-aia-source-card[data-highlighted="true"],
+        .felt-aia-more-tile[data-highlighted="true"] {
           border-color: var(--accent-blue);
-          box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-blue) 18%, transparent);
+          box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-blue) 20%, transparent);
         }
         @media (hover: hover) and (pointer: fine) {
-          .felt-aa-source-card:hover {
+          .felt-aia-source-card:hover,
+          .felt-aia-more-tile:hover {
             transform: translateY(-1px);
             border-color: var(--fg-faint);
           }
         }
-        .felt-aa-source-card:active {
+        .felt-aia-source-card:active,
+        .felt-aia-more-tile:active {
           transform: scale(0.98);
         }
-        .felt-aa-source-card:focus-visible {
+        .felt-aia-source-card:focus-visible,
+        .felt-aia-more-tile:focus-visible {
           outline: 2px solid var(--focus-ring);
           outline-offset: 2px;
         }
-        .felt-aa-source-top {
+        .felt-aia-source-top {
           display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 6px;
+          min-width: 0;
+        }
+        .felt-aia-source-brand {
+          display: inline-flex;
           align-items: center;
           gap: 5px;
           min-width: 0;
+          font-size: 0.75rem;
+          color: var(--fg-muted);
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
         }
-        .felt-aa-source-idx {
+        .felt-aia-badge {
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          min-width: 16px;
-          height: 16px;
-          padding: 0 4px;
+          min-width: 17px;
+          height: 17px;
+          padding: 0 5px;
           border-radius: 999px;
           background: var(--soft-bg);
           color: var(--fg-muted);
@@ -447,115 +758,139 @@ export const AiAnswer: React.FC<AiAnswerProps> = ({
           font-variant-numeric: tabular-nums;
           flex-shrink: 0;
         }
-        .felt-aa-source-domain {
-          font-size: 0.75rem;
-          color: var(--fg-muted);
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-        .felt-aa-source-title {
+        .felt-aia-source-title {
           font-size: 0.75rem;
           font-weight: 500;
           line-height: 1.35;
+          display: -webkit-box;
+          -webkit-box-orient: vertical;
+          -webkit-line-clamp: 2;
           overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
         }
-
-        .felt-aa-body {
-          font-size: 0.875rem;
-          line-height: 1.62;
-          color: var(--fg);
-          white-space: pre-line;
-          overflow-wrap: anywhere;
-        }
-
-        .felt-aa-cite-wrap {
-          position: relative;
-          display: inline-block;
-          vertical-align: baseline;
-          margin-inline: 2px;
-        }
-        .felt-aa-cite {
-          display: inline-flex;
+        .felt-aia-more-tile {
           align-items: center;
           justify-content: center;
-          min-width: 18px;
-          height: 18px;
-          padding: 0 5px;
-          border: 1px solid var(--inset-border);
+          gap: 2px;
+          background: var(--inset-bg);
+          border-style: dashed;
+          border-color: var(--inset-border);
+          box-shadow: none;
+        }
+        .felt-aia-more-num {
+          font-size: 0.875rem;
+          font-weight: 600;
+          font-variant-numeric: tabular-nums;
+        }
+        .felt-aia-more-label {
+          font-size: 0.75rem;
+          color: var(--fg-muted);
+        }
+
+        .felt-aia-prose {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          font-size: 0.875rem;
+          line-height: 1.6;
+          color: var(--fg);
+          overflow-wrap: anywhere;
+        }
+        .felt-aia-para {
+          margin: 0;
+        }
+        .felt-aia-list {
+          margin: 0;
+          padding-inline-start: 18px;
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+        }
+
+        .felt-aia-cite-wrap {
+          position: relative;
+          display: inline-block;
+          margin-inline: 2px;
+          vertical-align: baseline;
+        }
+        .felt-aia-cite {
+          display: inline-flex;
+          align-items: center;
+          padding: 1px 7px;
           border-radius: 999px;
+          border: 1px solid var(--inset-border);
           background: var(--soft-bg);
           color: var(--fg-muted);
           font-family: inherit;
           font-size: 0.75rem;
-          font-weight: 600;
-          font-variant-numeric: tabular-nums;
-          line-height: 1;
+          font-weight: 500;
+          line-height: 1.35;
           cursor: pointer;
           transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 140ms var(--ease-out);
         }
-        .felt-aa-cite[data-active="true"] {
-          background: var(--accent-blue);
+        .felt-aia-cite--pop {
+          animation: felt-aia-pop 240ms var(--ease-spring) both;
+        }
+        .felt-aia-cite[data-highlighted="true"] {
+          background: color-mix(in srgb, var(--accent-blue) 14%, transparent);
           border-color: var(--accent-blue);
-          color: #ffffff;
+          color: var(--accent-blue);
         }
-        @media (hover: hover) and (pointer: fine) {
-          .felt-aa-cite:hover {
-            color: var(--fg);
-            border-color: var(--fg-faint);
-          }
-        }
-        .felt-aa-cite:active {
+        .felt-aia-cite:active {
           transform: scale(0.95);
         }
-        .felt-aa-cite:focus-visible {
+        .felt-aia-cite:focus-visible {
           outline: 2px solid var(--focus-ring);
           outline-offset: 2px;
         }
 
-        .felt-aa-popover {
+        .felt-aia-popover {
           position: absolute;
           inset-inline-start: 0;
           bottom: calc(100% + 8px);
           z-index: 30;
-          width: min(290px, calc(100vw - 48px));
-          padding: 11px 12px;
+          width: min(300px, calc(100vw - 48px));
+          padding: 10px 12px;
           border-radius: 11px;
           background: var(--card-bg);
           border: 1px solid var(--card-border);
           box-shadow: var(--card-shadow);
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
           transform-origin: bottom left;
-          animation: felt-aa-pop 180ms var(--ease-out) both;
-          white-space: normal;
+          animation: felt-aia-tip 180ms var(--ease-out) both;
         }
-        [dir="rtl"] .felt-aa-popover {
+        [dir="rtl"] .felt-aia-popover {
           transform-origin: bottom right;
         }
-        .felt-aa-popover-head {
+        .felt-aia-popover-item + .felt-aia-popover-item {
+          padding-top: 8px;
+          border-top: 1px solid var(--row-divider);
+        }
+        .felt-aia-popover-head {
           display: flex;
           align-items: center;
           gap: 6px;
-          margin-bottom: 5px;
+          margin-bottom: 4px;
         }
-        .felt-aa-popover-domain {
+        .felt-aia-popover-name {
           font-size: 0.75rem;
+          font-weight: 500;
           color: var(--fg-muted);
         }
-        .felt-aa-popover-title {
+        .felt-aia-popover-title {
           font-size: 0.8125rem;
           font-weight: 600;
           line-height: 1.35;
-          margin-bottom: 4px;
+          margin-bottom: 3px;
         }
-        .felt-aa-popover-snippet {
-          margin: 0 0 8px;
+        .felt-aia-popover-snippet {
+          margin: 0 0 6px;
           font-size: 0.75rem;
           line-height: 1.45;
           color: var(--fg-muted);
         }
-        .felt-aa-popover-link {
+        .felt-aia-popover-link {
           display: inline-flex;
           align-items: center;
           gap: 4px;
@@ -564,35 +899,71 @@ export const AiAnswer: React.FC<AiAnswerProps> = ({
           color: var(--accent-blue);
           text-decoration: none;
         }
-        .felt-aa-popover-link:hover {
-          text-decoration: underline;
-        }
 
-        .felt-aa-cursor {
+        .felt-aia-pulse-dot {
           display: inline-block;
-          width: 6px;
-          height: 14px;
-          margin-inline-start: 3px;
-          vertical-align: text-bottom;
-          border-radius: 2px;
+          width: 7px;
+          height: 7px;
+          margin-inline-start: 4px;
+          border-radius: 999px;
           background: var(--accent-blue);
-          animation: felt-aa-blink 900ms steps(2, start) infinite;
+          vertical-align: middle;
+          animation: felt-aia-pulse 1000ms ease-in-out infinite;
         }
 
-        .felt-aa-actions {
+        .felt-aia-followups {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+        }
+        .felt-aia-followup {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 6px 10px;
+          border-radius: 999px;
+          border: 1px solid var(--card-border);
+          background: var(--card-bg);
+          color: var(--fg);
+          font-family: inherit;
+          font-size: 0.75rem;
+          font-weight: 500;
+          cursor: pointer;
+          transition: border-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+        }
+        .felt-aia-followup--pop {
+          animation: felt-aia-pop 280ms var(--ease-out) both;
+        }
+        @media (hover: hover) and (pointer: fine) {
+          .felt-aia-followup:hover {
+            border-color: var(--fg-faint);
+            transform: translateY(-1px);
+          }
+        }
+        .felt-aia-followup:active {
+          transform: scale(0.97);
+        }
+        .felt-aia-followup:focus-visible {
+          outline: 2px solid var(--focus-ring);
+          outline-offset: 2px;
+        }
+
+        .felt-aia-footer {
           display: flex;
           flex-wrap: wrap;
           align-items: center;
           justify-content: space-between;
-          gap: 8px 12px;
+          gap: 10px 14px;
+          padding-top: 10px;
+          border-top: 1px solid var(--row-divider);
         }
-        .felt-aa-action-group {
+        .felt-aia-action-row {
           display: flex;
           flex-wrap: wrap;
           align-items: center;
           gap: 6px;
         }
-        .felt-aa-icon-btn {
+        .felt-aia-action-btn {
           display: inline-flex;
           align-items: center;
           gap: 5px;
@@ -608,46 +979,40 @@ export const AiAnswer: React.FC<AiAnswerProps> = ({
           transition: color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 140ms var(--ease-out);
         }
         @media (hover: hover) and (pointer: fine) {
-          .felt-aa-icon-btn:hover {
+          .felt-aia-action-btn:hover {
             color: var(--fg);
             border-color: var(--card-border);
           }
         }
-        .felt-aa-icon-btn:active {
+        .felt-aia-action-btn:active {
           transform: scale(0.96);
         }
-        .felt-aa-icon-btn:focus-visible {
+        .felt-aia-action-btn:focus-visible {
           outline: 2px solid var(--focus-ring);
           outline-offset: 2px;
         }
 
-        .felt-aa-icon-swap {
+        .felt-aia-ico-swap {
           position: relative;
           display: inline-flex;
           width: 13px;
           height: 13px;
         }
-        .felt-aa-ico--in,
-        .felt-aa-ico--out {
+        .felt-aia-ico--in,
+        .felt-aia-ico--out {
           position: absolute;
           inset: 0;
           transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out);
         }
-        .felt-aa-ico--in {
-          opacity: 1;
-          transform: scale(1);
-        }
-        .felt-aa-ico--out {
-          opacity: 0;
-          transform: scale(0.65);
-        }
+        .felt-aia-ico--in { opacity: 1; transform: scale(1); }
+        .felt-aia-ico--out { opacity: 0; transform: scale(0.65); }
 
-        .felt-aa-feedback {
+        .felt-aia-thumbs {
           display: inline-flex;
           align-items: center;
           gap: 4px;
         }
-        .felt-aa-thumb {
+        .felt-aia-thumb {
           display: inline-flex;
           align-items: center;
           justify-content: center;
@@ -661,120 +1026,135 @@ export const AiAnswer: React.FC<AiAnswerProps> = ({
           cursor: pointer;
           transition: color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 140ms var(--ease-out);
         }
-        .felt-aa-thumb[data-tone="up"] {
+        .felt-aia-thumb[data-tone="up"] {
           color: var(--accent-blue);
           border-color: var(--accent-blue);
         }
-        .felt-aa-thumb[data-tone="down"] {
+        .felt-aia-thumb[data-tone="down"] {
           color: var(--status-overdue);
           border-color: var(--status-overdue);
         }
-        .felt-aa-thumb:active {
+        .felt-aia-thumb:active {
           transform: scale(0.95);
         }
-        .felt-aa-thumb:focus-visible {
+        .felt-aia-thumb:focus-visible {
           outline: 2px solid var(--focus-ring);
           outline-offset: 2px;
         }
 
-        .felt-aa-followups {
+        .felt-aia-elapsed {
+          font-size: 0.75rem;
+          color: var(--fg-muted);
+          font-variant-numeric: tabular-nums;
+        }
+
+        .felt-aia-reasons {
           display: flex;
           flex-wrap: wrap;
           gap: 6px;
-          padding-top: 10px;
-          border-top: 1px solid var(--row-divider);
         }
-        .felt-aa-followup {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          padding: 6px 10px;
+        .felt-aia-reason {
+          padding: 4px 10px;
           border-radius: 999px;
-          border: 1px solid var(--card-border);
-          background: var(--card-bg);
-          color: var(--fg);
+          border: 1px solid var(--inset-border);
+          background: var(--soft-bg);
+          color: var(--fg-muted);
           font-family: inherit;
           font-size: 0.75rem;
           font-weight: 500;
           cursor: pointer;
-          animation: felt-aa-in 320ms var(--ease-out) both;
-          transition: border-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+          transition: color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 140ms var(--ease-out);
         }
-        .felt-aa-followup--static {
-          animation: none;
+        .felt-aia-reason[data-active="true"] {
+          color: var(--fg);
+          border-color: var(--accent-blue);
+          background: color-mix(in srgb, var(--accent-blue) 12%, transparent);
         }
-        @media (hover: hover) and (pointer: fine) {
-          .felt-aa-followup:hover {
-            border-color: var(--fg-faint);
-            transform: translateY(-1px);
-          }
+        .felt-aia-reason:active {
+          transform: scale(0.96);
         }
-        .felt-aa-followup:active {
-          transform: scale(0.97);
-        }
-        .felt-aa-followup:focus-visible {
-          outline: 2px solid var(--focus-ring);
-          outline-offset: 2px;
+
+        .felt-aia-sr {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip: rect(0 0 0 0);
+          white-space: nowrap;
         }
 
         @media (prefers-reduced-motion: reduce) {
-          .felt-aa-source-card,
-          .felt-aa-popover,
-          .felt-aa-followup,
-          .felt-aa-cursor {
+          .felt-aia-source-card--pop,
+          .felt-aia-cite--pop,
+          .felt-aia-popover,
+          .felt-aia-followup--pop,
+          .felt-aia-pulse-dot {
             animation: none !important;
-          }
-          .felt-aa-ico--in,
-          .felt-aa-ico--out {
-            transition: opacity 150ms var(--ease-out);
-            transform: none;
           }
         }
 
-        @keyframes felt-aa-in {
-          from { opacity: 0; filter: blur(4px); transform: translateY(6px); }
-          to { opacity: 1; filter: blur(0); transform: translateY(0); }
+        @keyframes felt-aia-pop {
+          from { opacity: 0; filter: blur(3px); transform: scale(0.94); }
+          to { opacity: 1; filter: blur(0); transform: scale(1); }
         }
-        @keyframes felt-aa-pop {
+        @keyframes felt-aia-tip {
           from { opacity: 0; filter: blur(3px); transform: translateY(4px) scale(0.95); }
           to { opacity: 1; filter: blur(0); transform: translateY(0) scale(1); }
         }
-        @keyframes felt-aa-blink {
-          to { opacity: 0; }
+        @keyframes felt-aia-pulse {
+          0%, 100% { transform: scale(1); opacity: 1; }
+          50% { transform: scale(1.25); opacity: 0.55; }
         }
       `}</style>
-    </div>
+    </article>
   );
 };
 
 export const AiAnswerDemo: React.FC = () => {
-  const [run, setRun] = useState<AiAnswerRun>({
-    text: DEFAULT_ANSWER,
-    sources: DEFAULT_SOURCES,
-    followUps: DEFAULT_FOLLOW_UPS,
-  });
+  const [question, setQuestion] = useState('Where should we hold the team offsite in Lisbon?');
+  const [answer, setAnswer] = useState(DEFAULT_ANSWER);
+  const [framed, setFramed] = useState(false);
   const [nonce, setNonce] = useState(0);
 
-  const handleRegenerate = () => {
-    setNonce((n) => n + 1);
-  };
-
-  const handleFollowUp = (question: string) => {
-    const next = FOLLOW_UP_RUNS[question];
+  const handleFollowUp = (q: string) => {
+    const next = FOLLOW_UP_ANSWERS[q];
     if (next) {
-      setRun(next);
+      setQuestion(q);
+      setAnswer(next);
       setNonce((n) => n + 1);
     }
   };
 
   return (
-    <AiAnswer
-      key={nonce}
-      answer={run.text}
-      sources={run.sources}
-      followUps={run.followUps}
-      onRegenerate={handleRegenerate}
-      onFollowUp={handleFollowUp}
-    />
+    <div style={{ width: '100%', maxWidth: '640px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <AIAnswer
+        key={nonce}
+        question={question}
+        sources={DEFAULT_SOURCES}
+        answer={answer}
+        followUps={DEFAULT_FOLLOW_UPS}
+        framed={framed}
+        onRegenerate={() => setNonce((n) => n + 1)}
+        onFollowUp={handleFollowUp}
+      />
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', fontSize: '0.75rem', color: 'var(--fg-muted)' }}>
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+          <input type="checkbox" checked={framed} onChange={(e) => setFramed(e.target.checked)} />
+          Framed card
+        </label>
+        <button
+          type="button"
+          className="felt-btn felt-btn--secondary felt-btn--sm"
+          onClick={() => {
+            setQuestion('Where should we hold the team offsite in Lisbon?');
+            setAnswer(DEFAULT_ANSWER);
+            setNonce((n) => n + 1);
+          }}
+        >
+          Reset demo
+        </button>
+      </div>
+    </div>
   );
 };
