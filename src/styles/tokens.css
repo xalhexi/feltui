@@ -1,0 +1,282 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-swift: cubic-bezier(0.2, 0, 0, 1);
+  --ease-spring: cubic-bezier(0.22, 1.08, 0.36, 1);
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --page-bg: #fafafa;
+  --stage-bg: #f4f4f6;
+  --stage-border: rgba(24, 24, 27, 0.08);
+  --fg: #111113;
+  --fg-muted: #5c5c66;
+  --fg-faint: #8e8e98;
+  --focus-ring: #18181b;
+
+  --card-bg: #ffffff;
+  --card-border: rgba(24, 24, 27, 0.09);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px -8px rgba(0, 0, 0, 0.08);
+  --card-blur: none;
+
+  --inset-bg: rgba(24, 24, 27, 0.035);
+  --inset-border: rgba(24, 24, 27, 0.07);
+  --row-divider: rgba(24, 24, 27, 0.07);
+
+  --ink-bg: #141416;
+  --ink-fg: #ffffff;
+  --soft-bg: rgba(24, 24, 27, 0.06);
+  --soft-fg: #141416;
+
+  --status-paid: #16a34a;
+  --status-overdue: #dc2626;
+  --accent-blue: #2563eb;
+
+  --seg-bg: rgba(24, 24, 27, 0.06);
+  --seg-active-bg: #ffffff;
+  --seg-active-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+html.dark {
+  --page-bg: #0b0b0c;
+  --stage-bg: #131315;
+  --stage-border: rgba(255, 255, 255, 0.08);
+  --fg: #f4f4f5;
+  --fg-muted: #9a9aa2;
+  --fg-faint: #6c6c75;
+  --focus-ring: #e4e4e7;
+
+  --card-bg: #1a1a1d;
+  --card-border: rgba(255, 255, 255, 0.09);
+  --card-shadow: 0 2px 10px rgba(0, 0, 0, 0.35), 0 16px 36px -12px rgba(0, 0, 0, 0.45);
+
+  --inset-bg: rgba(255, 255, 255, 0.035);
+  --inset-border: rgba(255, 255, 255, 0.08);
+  --row-divider: rgba(255, 255, 255, 0.07);
+
+  --ink-bg: #f4f4f5;
+  --ink-fg: #111113;
+  --soft-bg: rgba(255, 255, 255, 0.07);
+  --soft-fg: #f4f4f5;
+
+  --status-paid: #4ade80;
+  --status-overdue: #f87171;
+  --accent-blue: #60a5fa;
+
+  --seg-bg: rgba(255, 255, 255, 0.06);
+  --seg-active-bg: #2a2a2e;
+  --seg-active-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+/* LOOK: STUDIO */
+html[data-look="studio"] {
+  --card-border: transparent;
+  --inset-border: transparent;
+}
+html[data-look="studio"].dark {
+  --stage-bg: #161618;
+  --card-bg: #202023;
+  --card-shadow: none;
+  --inset-bg: #29292d;
+}
+html[data-look="studio"]:not(.dark) {
+  --card-bg: #ffffff;
+  --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  --inset-bg: #f4f4f6;
+}
+
+/* LOOK: STANDARD */
+html[data-look="standard"].dark {
+  --card-bg: #1a1a1d;
+  --card-border: rgba(255, 255, 255, 0.1);
+}
+html[data-look="standard"]:not(.dark) {
+  --card-bg: #ffffff;
+  --card-border: rgba(24, 24, 27, 0.1);
+}
+
+/* LOOK: GLASS */
+html[data-look="glass"].dark {
+  --stage-bg:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='0.06'/%3E%3C/svg%3E"),
+    radial-gradient(120% 70% at 50% 0%, #4d4d52 0%, #3a3a3f 48%, #2e2e32 100%);
+  --card-bg: rgb(41 41 44 / 0.62);
+  --card-border: rgb(0 0 0 / 0.34);
+  --card-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.11),
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    0 12px 32px -8px rgb(0 0 0 / 0.45);
+  --card-blur: blur(24px) saturate(1.6);
+  --inset-bg: rgb(255 255 255 / 0.055);
+  --inset-border: transparent;
+  --seg-bg: rgb(0 0 0 / 0.24);
+  --seg-active-bg: rgb(255 255 255 / 0.16);
+}
+html[data-look="glass"]:not(.dark) {
+  --stage-bg:
+    radial-gradient(55% 45% at 12% 6%, #dfe5f1, transparent),
+    radial-gradient(50% 45% at 94% 96%, #ebe3ec, transparent),
+    linear-gradient(180deg, #eef0f3 0%, #e4e6eb 100%);
+  --card-bg: rgb(255 255 255 / 0.68);
+  --card-border: rgb(255 255 255 / 0.58);
+  --card-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9),
+    0 1px 2px rgb(0 0 0 / 0.04),
+    0 12px 32px -8px rgb(0 0 0 / 0.12);
+  --card-blur: blur(24px) saturate(1.6);
+  --inset-bg: rgb(255 255 255 / 0.52);
+  --inset-border: rgb(255 255 255 / 0.7);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--page-bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font-family: inherit;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Suppress transitions during theme / look switches */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition-duration: 0ms !important;
+  transition-delay: 0ms !important;
+}
+
+/* FeltUI Card Surface */
+.felt-card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--card-shadow);
+  -webkit-backdrop-filter: var(--card-blur);
+  backdrop-filter: var(--card-blur);
+  border-radius: 18px;
+}
+
+.felt-inset {
+  background: var(--inset-bg);
+  border: 1px solid var(--inset-border);
+  border-radius: 12px;
+}
+html[data-look="glass"].dark .felt-inset {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.09);
+}
+
+.felt-stage {
+  background: var(--stage-bg);
+  border: 1px solid var(--stage-border);
+  border-radius: 16px;
+}
+
+/* Segmented Control */
+.felt-seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--seg-bg);
+  border: 1px solid var(--stage-border);
+  gap: 2px;
+}
+.felt-seg-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 4px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition-property: color, background-color, scale;
+  transition-duration: 150ms;
+  transition-timing-function: var(--ease-out);
+}
+.felt-seg-btn[aria-pressed="true"] {
+  background: var(--seg-active-bg);
+  color: var(--fg);
+  box-shadow: var(--seg-active-shadow);
+}
+.felt-seg-btn:not(:disabled):active {
+  scale: 0.96;
+}
+
+/* Pill Buttons */
+.felt-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+  padding: 0 16px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition-property: scale, opacity, background-color, border-color;
+  transition-duration: 150ms;
+  transition-timing-function: var(--ease-out);
+}
+.felt-btn:not(:disabled):active {
+  scale: 0.96;
+}
+.felt-btn--primary {
+  background: var(--ink-bg);
+  color: var(--ink-fg);
+}
+.felt-btn--secondary {
+  background: var(--soft-bg);
+  color: var(--soft-fg);
+  border-color: var(--stage-border);
+}
+.felt-btn--sm {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+
+/* Focus ring */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .felt-btn:not(:disabled):active,
+  .felt-seg-btn:not(:disabled):active {
+    scale: 1 !important;
+  }
+}

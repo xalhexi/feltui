@@ -1,0 +1,294 @@
+export type LookMode = 'studio' | 'standard' | 'glass';
+
+export interface PropDef {
+  name: string;
+  type: string;
+  defaultVal: string;
+  description: string;
+}
+
+export interface ComponentItem {
+  slug: string;
+  name: string;
+  category: string;
+  description: string;
+  badge?: 'New' | 'Live' | 'Pro';
+  props: PropDef[];
+  code: string;
+  a11yNotes: string[];
+}
+
+export interface CategoryGroup {
+  id: string;
+  label: string;
+  items: ComponentItem[];
+}
+
+const DEFAULT_PROPS: PropDef[] = [
+  { name: 'look', type: '"studio" | "standard" | "glass"', defaultVal: '"standard"', description: 'Surface material and border/shadow tokens.' },
+  { name: 'size', type: '"sm" | "md" | "lg"', defaultVal: '"md"', description: 'Compact 32px, default 36px, or roomy 40px height.' },
+  { name: 'className', type: 'string', defaultVal: '—', description: 'Optional class merged onto the root element.' },
+];
+
+function makeItem(
+  slug: string,
+  name: string,
+  category: string,
+  description: string,
+  badge?: 'New' | 'Live' | 'Pro',
+  props?: PropDef[],
+  code?: string,
+  a11yNotes?: string[]
+): ComponentItem {
+  const pascal = name.replace(/[^a-zA-Z0-9]+(.)/g, (_, c) => c.toUpperCase()).replace(/^./, (c) => c.toUpperCase());
+  return {
+    slug,
+    name,
+    category,
+    description,
+    badge,
+    props: props ?? DEFAULT_PROPS,
+    code:
+      code ??
+      `import { ${pascal} } from "@/components/feltui/${slug}";\n\nexport function Example() {\n  return (\n    <${pascal} look="standard">\n      ${name}\n    </${pascal}>\n  );\n}`,
+    a11yNotes: a11yNotes ?? [
+      'Keyboard navigable with visible :focus-visible outline.',
+      'Respects prefers-reduced-motion with instant opacity fallback.',
+      'Maintains WCAG AA contrast across Studio, Standard, and Glass.',
+    ],
+  };
+}
+
+export const CATALOG: CategoryGroup[] = [
+  {
+    id: 'actions',
+    label: 'Actions',
+    items: [
+      makeItem(
+        'hold-to-confirm',
+        'Hold to confirm',
+        'Actions',
+        'Asymmetric linear sweep across the pill in 1000ms with edge-locked label color flip, 180ms drain on early release, and 12px commit rise.',
+        'Live',
+        [
+          { name: 'children', type: 'ReactNode', defaultVal: '—', description: 'Prompt label at rest (e.g. Hold to pay out).' },
+          { name: 'duration', type: 'number', defaultVal: '1000', description: 'Hold duration in milliseconds before commit.' },
+          { name: 'tone', type: '"ink" | "danger"', defaultVal: '"ink"', description: 'Default ink pill or destructive red pill.' },
+          { name: 'onConfirm', type: '() => void', defaultVal: '—', description: 'Fires once when hold reaches 100%.' },
+        ],
+        `import { HoldToConfirm } from "@/components/feltui/hold-to-confirm";\n\nexport function PayoutAction() {\n  return (\n    <HoldToConfirm\n      duration={1000}\n      doneLabel="Paid out"\n      onConfirm={() => console.log("Committed")}\n    >\n      Hold to pay out\n    </HoldToConfirm>\n  );\n}`,
+        [
+          'Pointer, Space, or Enter holds to 100%; Esc, blur, or pointer slide-off drains back in 180ms.',
+          'Screen-reader synthetic clicks (detail === 0) arm on first press and confirm on second press.',
+          'Live status region announces armed, cancelled, and confirmed states.',
+        ]
+      ),
+      makeItem(
+        'speed-dial',
+        'Speed dial',
+        'Actions',
+        'Floating + that expands two or three create actions in place—each a label chip and 40px circle in a 44px pressable row, rising 30ms apart on a spring.',
+        'Live',
+        [
+          { name: 'actions', type: 'SpeedDialAction[]', defaultVal: '—', description: 'Array of { id, label, icon, onSelect }.' },
+          { name: 'direction', type: '"up" | "left"', defaultVal: '"up"', description: 'Upward mobile stack or leftward canvas toolbar.' },
+          { name: 'open', type: 'boolean', defaultVal: 'false', description: 'Controlled open state.' },
+        ],
+        `import { SpeedDial } from "@/components/feltui/speed-dial";\n\nexport function InvoicesFab() {\n  return (\n    <SpeedDial\n      direction="up"\n      actions={[\n        { id: "invoice", label: "New invoice", onSelect: () => {} },\n        { id: "client", label: "New client", onSelect: () => {} },\n        { id: "receipt", label: "Scan receipt", onSelect: () => {} },\n      ]}\n    />\n  );\n}`,
+        [
+          'Opening moves focus to the nearest action; Arrow keys and Home/End walk the stack.',
+          'Esc, outside pointerdown, or picking an action closes the dial and restores focus.',
+        ]
+      ),
+      makeItem(
+        'morph-button',
+        'Morph button',
+        'Actions',
+        'Native button that measures every step in the DOM so width springs cleanly between idle, working, done, and error states.',
+        'Live',
+        [
+          { name: 'action', type: '() => Promise<unknown>', defaultVal: '—', description: 'Async handler driving working, done, and error states.' },
+          { name: 'variant', type: '"primary" | "secondary"', defaultVal: '"primary"', description: 'Primary ink pill or quieter secondary pill.' },
+          { name: 'resetAfter', type: 'number | null', defaultVal: '1600', description: 'ms after done before returning to idle.' },
+        ]
+      ),
+      makeItem(
+        'split-button',
+        'Split button',
+        'Actions',
+        'Primary action paired with a chevron menu that flips upward when room below is tight and rotates 180deg on open.',
+        'Live'
+      ),
+      makeItem(
+        'icon-button',
+        'Icon button',
+        'Actions',
+        'Circular 32/36/40px button with ::before press tint, contextual icon crossfade, and Studio-clean hover.',
+        'Live'
+      ),
+      makeItem('button', 'Button', 'Actions', 'Solid, soft, outline, and ghost pill buttons with 0.96 press scale.'),
+      makeItem('bell-button', 'Bell button', 'Actions', 'Notification bell that tips and scales its corner badge from top-right.', 'New'),
+      makeItem('copy-button', 'Copy button', 'Actions', 'One-click clipboard button with 300ms icon crossfade to a checkmark.'),
+    ],
+  },
+  {
+    id: 'ai-agents',
+    label: 'AI Agents',
+    items: [
+      makeItem(
+        'approval-request',
+        'Approval request',
+        'AI Agents',
+        'Human-in-the-loop gate before risky tool calls—shows risk tier, expiry, payees, and Allow once / Always allow / Deny.',
+        'Live',
+        [
+          { name: 'agentName', type: 'string', defaultVal: '"Ledger agent"', description: 'Name of the requesting agent.' },
+          { name: 'risk', type: '"low" | "medium" | "high"', defaultVal: '"low"', description: 'Risk badge tone.' },
+          { name: 'onDecision', type: '(d: "once" | "always" | "deny") => void', defaultVal: '—', description: 'Callback when user approves or denies.' },
+        ]
+      ),
+      makeItem('agent-run-card', 'Agent run card', 'AI Agents', 'Live run timeline with step checkmarks, elapsed timers, and streaming tool output.', 'New'),
+      makeItem('tool-call-stream', 'Tool call stream', 'AI Agents', 'Collapsible JSON argument and result viewer for MCP and function calls.'),
+      makeItem('context-meter', 'Context meter', 'AI Agents', 'Token budget pill with smooth spring fill and compaction threshold marker.'),
+      makeItem('reasoning-trace', 'Reasoning trace', 'AI Agents', 'Quiet expandable thinking block with live duration counter.', 'Pro'),
+      makeItem('handoff-banner', 'Handoff banner', 'AI Agents', 'Takeover prompt for human CAPTCHA, 2FA, or sign-in verification.', 'Pro'),
+    ],
+  },
+  {
+    id: 'ai-chat',
+    label: 'AI Chat',
+    items: [
+      makeItem('frost-chatbox', 'Frost chatbox', 'AI Chat', 'Frosted composer with model selector, voice dictation line, and attachment chips.', 'New'),
+      makeItem('generation-progress', 'Generation progress', 'AI Chat', 'Multi-stage streaming indicator with cancel control and token rate.'),
+      makeItem('source-citations', 'Source citations', 'AI Chat', 'Inline numbered pills that open a hover preview of the cited page.'),
+      makeItem('prompt-suggestions', 'Prompt suggestions', 'AI Chat', 'Staggered starter chips that populate the composer on click.'),
+    ],
+  },
+  {
+    id: 'text-entry',
+    label: 'Text Entry',
+    items: [
+      makeItem('input', 'Input', 'Text Entry', 'Clean single-line field with leading/trailing slots and error shake.'),
+      makeItem('expanding-search', 'Expanding search', 'Text Entry', 'Icon button that expands smoothly into a filterable search input.', 'New'),
+      makeItem('textarea', 'Textarea', 'Text Entry', 'Auto-growing multiline input with character counter.'),
+      makeItem('chip-input', 'Chip input', 'Text Entry', 'Tag and email recipient input with Backspace removal.'),
+      makeItem('currency-input', 'Currency input', 'Text Entry', 'Locale-aware tabular-nums amount field with currency prefix.'),
+      makeItem('password-input', 'Password input', 'Text Entry', 'Reveal toggle with crossfading eye icon and strength meter.'),
+      makeItem('otp-input', 'OTP input', 'Text Entry', '6-digit verification cells with paste support and auto-advance.'),
+      makeItem('inline-edit', 'Inline edit', 'Text Entry', 'Click-to-edit heading that commits on Enter and reverts on Esc.'),
+      makeItem('number-input', 'Number input', 'Text Entry', 'Scrubbable numeric input with keyboard arrow increments.'),
+      makeItem('search-input', 'Search input', 'Text Entry', 'Command-style search bar with / shortcut badge and clear button.'),
+      makeItem('phone-input', 'Phone input', 'Text Entry', 'Country code picker paired with auto-formatted national number.'),
+      makeItem('time-input', 'Time input', 'Text Entry', 'Segmented hour/minute/meridiem field with arrow key stepping.'),
+      makeItem('copy-field', 'Copy field', 'Text Entry', 'Read-only API key or URL field with integrated copy button.'),
+    ],
+  },
+  {
+    id: 'choice',
+    label: 'Choice',
+    items: [
+      makeItem('segmented-control', 'Segmented control', 'Choice', 'Sliding active pill for Studio / Standard / Glass and mode switches.', 'Live'),
+      makeItem('switch', 'Switch', 'Choice', 'Tactile toggle with subtle thumb stretch on press.'),
+      makeItem('checkbox', 'Checkbox', 'Choice', 'Animated stroke-dashoffset checkmark with indeterminate state.'),
+      makeItem('radio-group', 'Radio group', 'Choice', 'Card and list radio items with keyboard arrow navigation.'),
+      makeItem('combobox', 'Combobox', 'Choice', 'Searchable select popover with type-ahead and empty state.'),
+      makeItem('quantity-stepper', 'Quantity stepper', 'Choice', 'Plus/minus pill with rolling numeric transition.'),
+      makeItem('rating', 'Rating', 'Choice', 'Interactive star rating with half-star hover preview.'),
+      makeItem('filter-chips', 'Filter chips', 'Choice', 'Multi-select pill bar with spring-animated clear badge.'),
+      makeItem('theme-toggle', 'Theme toggle', 'Choice', 'Sun/moon crossfade button that suppresses frame smearing on switch.'),
+    ],
+  },
+  {
+    id: 'navigation',
+    label: 'Navigation',
+    items: [
+      makeItem('tabs', 'Tabs', 'Navigation', 'Underline and pill tabs with shared layout indicator.'),
+      makeItem('accordion', 'Accordion', 'Navigation', 'Smooth height disclosure with rotating chevron.'),
+      makeItem('pagination', 'Pagination', 'Navigation', 'Compact page bar with ellipsis jump menu.'),
+      makeItem('breadcrumbs', 'Breadcrumbs', 'Navigation', 'Responsive path trail with collapsed middle dropdown.'),
+      makeItem('tree-view', 'Tree view', 'Navigation', 'File explorer hierarchy with keyboard arrow expand/collapse.'),
+    ],
+  },
+  {
+    id: 'overlays',
+    label: 'Overlays',
+    items: [
+      makeItem('popover', 'Popover', 'Overlays', 'Corner-anchored Glass/Standard surface with 220ms enter and 150ms exit.'),
+      makeItem('tooltip', 'Tooltip', 'Overlays', 'Warm-up/cool-down instant-switch tooltip group.'),
+      makeItem('command-palette', 'Command palette', 'Overlays', 'Cmd+K modal with fuzzy filtering and keyboard shortcuts.'),
+      makeItem('bottom-sheet', 'Bottom sheet', 'Overlays', '1:1 finger-tracking drawer with rubber-banding and snap points.', 'Pro'),
+    ],
+  },
+  {
+    id: 'feedback',
+    label: 'Feedback',
+    items: [
+      makeItem('toast', 'Toast', 'Feedback', 'Stacked notifications with swipe-to-dismiss and loading-to-done morph.'),
+      makeItem('badge', 'Badge', 'Feedback', 'Neutral, success, warning, and danger status pills.'),
+      makeItem('progress', 'Progress', 'Feedback', 'Linear and indeterminate progress bars with tabular percentage.'),
+      makeItem('skeleton', 'Skeleton', 'Feedback', 'Quiet shimmer placeholder matched to card radii.'),
+      makeItem('empty-state', 'Empty state', 'Feedback', 'Centered icon, concise copy, and primary recovery CTA.'),
+      makeItem('alert-banner', 'Alert banner', 'Feedback', 'Dismissible inline callout for billing, auth, or system status.'),
+      makeItem('priority-icon', 'Priority icon', 'Feedback', '4-tier signal bars for Urgent, High, Medium, and Low.'),
+      makeItem('status-icon', 'Status icon', 'Feedback', 'Backlog, In Progress, Done, and Cancelled vector states.'),
+    ],
+  },
+  {
+    id: 'data-display',
+    label: 'Data Display',
+    items: [
+      makeItem('stat-card', 'Stat card', 'Data Display', 'Metric block with tabular-nums value, delta pill, and sparkline.'),
+      makeItem('leaderboard', 'Leaderboard', 'Data Display', 'Ranked rows that reorder smoothly when switching timeframes.'),
+      makeItem('rolling-number', 'Rolling number', 'Data Display', 'Digit-by-digit odometer transition for live counters.'),
+      makeItem('kbd', 'Kbd', 'Data Display', 'Tactile keycap badge for keyboard shortcuts.'),
+      makeItem('avatar', 'Avatar', 'Data Display', 'Image with initials fallback and online indicator dot.'),
+      makeItem('avatar-stack', 'Avatar stack', 'Data Display', 'Overlapping collaborator rings with +N overflow tooltip.'),
+      makeItem('code-block', 'Code block', 'Data Display', 'Syntax-styled snippet with line numbers and copy button.'),
+      makeItem('timeline', 'Timeline', 'Data Display', 'Vertical activity stream with actor avatars and timestamps.'),
+      makeItem('sortable-list', 'Sortable list', 'Data Display', 'Drag-and-keyboard reorderable list with spring settle.'),
+      makeItem('audio-player', 'Audio player', 'Data Display', 'Compact waveform scrubber with 1x/1.5x/2x speed toggle.'),
+      makeItem('brand-mark', 'Brand mark', 'Data Display', 'Crisp vector marks for Linear, Calendly, Notion, Stripe, and Spotify.'),
+    ],
+  },
+  {
+    id: 'charts',
+    label: 'Charts',
+    items: [
+      makeItem('ring-stats', 'Ring stats', 'Charts', 'Concentric goal rings that animate toward targets with live counters.'),
+      makeItem('grouped-bar', 'Grouped bar', 'Charts', 'Multi-series bar chart with hover crosshair and tooltip.'),
+      makeItem('compare-bars', 'Compare bars', 'Charts', 'Horizontal period-over-period comparison bars.'),
+      makeItem('donut-chart', 'Donut chart', 'Charts', 'Segmented ring with interactive slice focus and center readout.'),
+    ],
+  },
+  {
+    id: 'marketing',
+    label: 'Marketing',
+    items: [
+      makeItem('announcement-pill', 'Announcement pill', 'Marketing', 'Top-of-hero release badge with arrow micro-nudge.'),
+      makeItem('copy-prompt-box', 'Copy-prompt box', 'Marketing', 'One-click agent prompt card for Claude, Cursor, and Codex.'),
+      makeItem('stats-band', 'Stats band', 'Marketing', '4-column metric strip that counts up on scroll into view.'),
+      makeItem('feature-tabs', 'Feature tabs', 'Marketing', 'Interactive product showcase tabs paired with live preview.'),
+      makeItem('testimonial-wall', 'Testimonial wall', 'Marketing', 'Masonry grid of developer quotes and avatars.'),
+      makeItem('cta-banner', 'CTA banner', 'Marketing', 'High-contrast conversion card with primary and secondary pills.'),
+      makeItem('changelog-entry', 'Changelog entry', 'Marketing', 'Dated release note block with version tag and media slot.'),
+      makeItem('metric-strip', 'Metric strip', 'Marketing', 'Compact inline KPI bar for landing headers.'),
+      makeItem('newsletter-signup', 'Newsletter signup', 'Marketing', 'Inline email pill with Morph button submit feedback.'),
+      makeItem('sticky-signup', 'Sticky signup', 'Marketing', 'Floating bottom-bar capture card that dismisses cleanly.'),
+      makeItem('waitlist-form', 'Waitlist form', 'Marketing', 'Queue position confirmation with referral copy link.'),
+    ],
+  },
+  {
+    id: 'effects',
+    label: 'Effects',
+    items: [
+      makeItem('confetti', 'Confetti', 'Effects', 'Zero-dependency canvas paper burst for paid invoices and milestones.'),
+      makeItem('content-resolve', 'Content resolve', 'Effects', 'Staggered blur-to-sharp entrance for newly generated blocks.'),
+    ],
+  },
+];
+
+export const ALL_COMPONENTS: ComponentItem[] = CATALOG.flatMap((g) => g.items);
+
+export function findComponent(slug: string): ComponentItem {
+  return ALL_COMPONENTS.find((c) => c.slug === slug) ?? ALL_COMPONENTS[0];
+}
