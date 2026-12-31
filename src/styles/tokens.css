@@ -28,6 +28,16 @@
   --ink-fg: #ffffff;
   --soft-bg: rgba(24, 24, 27, 0.06);
   --soft-fg: #141416;
+  --grad-primary: linear-gradient(180deg, #27272a 0%, #111113 100%);
+  --shadow-btn-primary:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.35),
+    0 1px 2px rgba(0, 0, 0, 0.2),
+    0 4px 12px -4px rgba(0, 0, 0, 0.2);
+  --shadow-btn-secondary:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 0 0 1px rgba(24, 24, 27, 0.1),
+    0 1px 2px rgba(0, 0, 0, 0.06);
 
   --status-paid: #16a34a;
   --status-overdue: #dc2626;
@@ -59,6 +69,16 @@ html.dark {
   --ink-fg: #111113;
   --soft-bg: rgba(255, 255, 255, 0.07);
   --soft-fg: #f4f4f5;
+  --grad-primary: linear-gradient(180deg, #ffffff 0%, #ededf0 100%);
+  --shadow-btn-primary:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.1),
+    0 1px 2px rgba(0, 0, 0, 0.32),
+    0 4px 12px -4px rgba(0, 0, 0, 0.28);
+  --shadow-btn-secondary:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 1px 2px rgba(0, 0, 0, 0.3);
 
   --status-paid: #4ade80;
   --status-overdue: #f87171;
@@ -229,90 +249,77 @@ html[data-look="glass"].dark .felt-inset {
   scale: 0.96;
 }
 
-/* Pill Buttons — Tactile specular finish */
+/* Pill Buttons — Tactile gradient + shadow + press tint */
 .felt-btn {
+  position: relative;
+  isolation: isolate;
   appearance: none;
-  border: 1px solid transparent;
-  background-clip: padding-box;
+  border: 0;
   border-radius: 999px;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 500;
-  letter-spacing: -0.012em;
-  padding: 0 18px;
-  height: 38px;
+  letter-spacing: -0.006em;
+  padding: 0 16px;
+  height: 36px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   cursor: pointer;
-  transition-property: scale, opacity, background, border-color, box-shadow;
+  user-select: none;
+  white-space: nowrap;
+  transition-property: scale, opacity, box-shadow, color;
   transition-duration: 150ms;
   transition-timing-function: var(--ease-out);
+}
+.felt-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 150ms var(--ease-out);
 }
 .felt-btn:not(:disabled):active {
   scale: 0.97;
 }
 .felt-btn--lg {
-  height: 42px;
-  padding: 0 20px;
-  font-size: 14px;
+  height: 40px;
+  padding: 0 18px;
+  font-size: 14.5px;
 }
 .felt-btn--sm {
-  height: 31px;
-  padding: 0 13px;
-  font-size: 12.5px;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
 }
 
 /* Primary tactile pill */
-html.dark .felt-btn--primary {
-  background: linear-gradient(180deg, #ffffff 0%, #f4f4f5 52%, #e4e4e7 100%);
-  color: #111113;
-  border-color: transparent;
-  box-shadow:
-    inset 0 1px 0 #ffffff,
-    inset 0 -1px 0 rgba(0, 0, 0, 0.14),
-    0 1px 2px rgba(0, 0, 0, 0.4);
+.felt-btn--primary {
+  background-image: var(--grad-primary);
+  color: var(--ink-fg);
+  box-shadow: var(--shadow-btn-primary);
 }
-html.dark .felt-btn--primary:hover:not(:disabled) {
-  background: linear-gradient(180deg, #ffffff 0%, #f7f7f8 52%, #ececef 100%);
+.felt-btn--primary::before {
+  background: var(--ink-fg);
 }
-html:not(.dark) .felt-btn--primary {
-  background: linear-gradient(180deg, #27272a 0%, #141416 100%);
-  color: #ffffff;
-  border-color: transparent;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.2),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
-    0 1px 2px rgba(0, 0, 0, 0.22);
-}
-html:not(.dark) .felt-btn--primary:hover:not(:disabled) {
-  background: linear-gradient(180deg, #323236 0%, #18181b 100%);
+.felt-btn--primary:not(:disabled):active::before {
+  opacity: 0.14;
 }
 
-/* Secondary / OAuth tactile pill (double-rim specular edge) */
-html.dark .felt-btn--secondary {
-  background: linear-gradient(180deg, #2b2b2e 0%, #232325 100%);
-  color: #f4f4f5;
-  border-color: rgba(0, 0, 0, 0.45);
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.15),
-    0 1px 2px rgba(0, 0, 0, 0.32);
+/* Secondary tactile pill */
+.felt-btn--secondary {
+  background: var(--card-bg);
+  color: var(--fg);
+  box-shadow: var(--shadow-btn-secondary);
 }
-html.dark .felt-btn--secondary:hover:not(:disabled) {
-  background: linear-gradient(180deg, #323236 0%, #28282b 100%);
+.felt-btn--secondary::before {
+  background: var(--fg);
 }
-html:not(.dark) .felt-btn--secondary {
-  background: linear-gradient(180deg, #ffffff 0%, #f4f4f6 100%);
-  color: #141416;
-  border-color: rgba(24, 24, 27, 0.14);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    inset 0 -1px 1px rgba(0, 0, 0, 0.04),
-    0 1px 2px rgba(0, 0, 0, 0.06);
-}
-html:not(.dark) .felt-btn--secondary:hover:not(:disabled) {
-  background: linear-gradient(180deg, #ffffff 0%, #ededf0 100%);
+.felt-btn--secondary:not(:disabled):active::before {
+  opacity: 0.08;
 }
 
 /* Focus ring */
