@@ -5,6 +5,7 @@ import { AgentApprovalDemo } from './demos/AgentApprovalDemo';
 import { HoldToConfirmDemo } from './demos/HoldToConfirmDemo';
 import { MorphButtonDemo } from './demos/MorphButtonDemo';
 import { SpeedDialDemo } from './demos/SpeedDialDemo';
+import { LandingSections } from './LandingSections';
 import { PageRoute } from './Navbar';
 
 interface HeroSectionProps {
@@ -181,6 +182,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate }) => {
           />
         </div>
       </section>
+      <LandingSections onNavigate={onNavigate} />
     </div>
   );
 };
