@@ -8,6 +8,7 @@ import { IconButtonDemo } from './IconButtonDemo';
 import { AgentApprovalDemo } from './AgentApprovalDemo';
 import { PlanCardDemo } from './PlanCardDemo';
 import { ThinkingStateDemo } from './ThinkingStateDemo';
+import { AiAnswerDemo } from './AiAnswerDemo';
 import { GrowthAnalyticsDemo } from './GrowthAnalyticsDemo';
 
 export const ComponentPreview: React.FC<{ item: ComponentItem }> = ({ item }) => {
@@ -31,6 +32,8 @@ export const ComponentPreview: React.FC<{ item: ComponentItem }> = ({ item }) =>
       return <PlanCardDemo />;
     case 'thinking-state':
       return <ThinkingStateDemo />;
+    case 'ai-answer':
+      return <AiAnswerDemo />;
     case 'growth-analytics':
       return <GrowthAnalyticsDemo />;
     default:

@@ -192,6 +192,28 @@ export const CATALOG: CategoryGroup[] = [
     id: 'ai-chat',
     label: 'AI Chat',
     items: [
+      makeItem(
+        'ai-answer',
+        'AI answer',
+        'AI Chat',
+        'Streamed answer with source cards, citation chips that preview their source, copy, regenerate, feedback, and follow-ups.',
+        'New',
+        [
+          { name: 'answer', type: 'string', defaultVal: '—', description: 'Answer text with inline [1], [2] citation markers.' },
+          { name: 'sources', type: 'AiSource[]', defaultVal: '—', description: 'Source cards and citation preview metadata.' },
+          { name: 'followUps', type: 'string[]', defaultVal: '[]', description: 'Follow-up prompt chips revealed after streaming.' },
+          { name: 'streamMs', type: 'number', defaultVal: '22', description: 'Delay in ms per streamed text chunk.' },
+          { name: 'onRegenerate', type: '() => void', defaultVal: '—', description: 'Called when Regenerate is clicked.' },
+          { name: 'onFollowUp', type: '(q: string) => void', defaultVal: '—', description: 'Called when a follow-up chip is clicked.' },
+          { name: 'onFeedback', type: '(v: "up" | "down" | null) => void', defaultVal: '—', description: 'Called when thumbs up/down is toggled.' },
+        ],
+        `import { AiAnswer } from "@/components/feltui/ai-answer";\n\nexport function RenewalAnswer() {\n  return (\n    <AiAnswer\n      answer="Active seats grew 18.3% since July [1]."\n      sources={[{ id: "1", title: "Stacks CRM", domain: "crm.feltui.dev", href: "https://crm.feltui.dev", snippet: "142 -> 168 seats." }]}\n      followUps={["Draft renewal email"]}\n    />\n  );\n}`,
+        [
+          'Citation chips open an origin-aware source preview popover on click and close on Esc or outside pointerdown.',
+          'Stop button completes the stream immediately; Copy crossfades to a checkmark.',
+          'Respects prefers-reduced-motion by rendering the full answer immediately.',
+        ]
+      ),
       makeItem('frost-chatbox', 'Frost chatbox', 'AI Chat', 'Frosted composer with model selector, voice dictation line, and attachment chips.', 'New'),
       makeItem('generation-progress', 'Generation progress', 'AI Chat', 'Multi-stage streaming indicator with cancel control and token rate.'),
       makeItem('source-citations', 'Source citations', 'AI Chat', 'Inline numbered pills that open a hover preview of the cited page.'),
