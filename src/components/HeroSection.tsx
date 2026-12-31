@@ -140,27 +140,45 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate }) => {
           </div>
         </div>
 
-        {/* Interactive Showcase Deck */}
-        <div
-          style={{
-            maxWidth: '1220px',
-            margin: '52px auto 0',
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-            gap: '18px',
-            alignItems: 'start',
-          }}
-        >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-            <AgentApprovalDemo />
-            <MorphButtonDemo />
+        {/* Interactive Showcase Deck with Feathered Bottom Blur */}
+        <div style={{ position: 'relative', maxWidth: '1240px', margin: '52px auto 0', paddingBottom: '36px' }}>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+              gap: '18px',
+              alignItems: 'start',
+            }}
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', marginTop: '24px' }}>
+              <AgentApprovalDemo />
+              <MorphButtonDemo />
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+              <HoldToConfirmDemo />
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', marginTop: '14px' }}>
+              <SpeedDialDemo />
+            </div>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-            <HoldToConfirmDemo />
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-            <SpeedDialDemo />
-          </div>
+
+          {/* Progressive bottom blur + mist fade matching the UI Stacks hero */}
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: '150px',
+              pointerEvents: 'none',
+              backdropFilter: 'blur(10px)',
+              WebkitBackdropFilter: 'blur(10px)',
+              maskImage: 'linear-gradient(to top, black 0%, black 32%, transparent 100%)',
+              WebkitMaskImage: 'linear-gradient(to top, black 0%, black 32%, transparent 100%)',
+              background: 'linear-gradient(to top, var(--page-bg) 12%, transparent 100%)',
+            }}
+          />
         </div>
       </section>
     </div>
