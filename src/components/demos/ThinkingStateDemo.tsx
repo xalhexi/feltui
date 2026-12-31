@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Globe, RotateCcw } from 'lucide-react';
+import { ChevronDown, Globe, Pause, Play, RotateCcw } from 'lucide-react';
 
 export interface ThinkingSource {
   label: string;
@@ -138,10 +138,14 @@ function SourceChip({
 }) {
   const [hovered, setHovered] = useState(false);
   const labelDomain = source.domain || (source.href ? source.href.replace(/^https?:\/\//, '').split('/')[0] : '');
+  const tooltipText =
+    source.href && source.href !== source.label
+      ? `${source.label} · ${source.href}`
+      : source.label || labelDomain;
 
   const content = (
     <>
-      <Globe size={11} strokeWidth={1.8} style={{ color: 'var(--fg-faint)', flexShrink: 0 }} aria-hidden="true" />
+      <Globe size={11} strokeWidth={1.8} style={{ color: 'var(--fg-muted)', flexShrink: 0 }} aria-hidden="true" />
       <span className="felt-ts-chip-label">{source.label}</span>
     </>
   );
@@ -164,19 +168,24 @@ function SourceChip({
           href={source.href}
           target="_blank"
           rel="noreferrer"
+          title={source.label}
           className={reduced ? 'felt-ts-chip felt-ts-chip--static' : 'felt-ts-chip'}
         >
           {content}
         </a>
       ) : (
-        <span className={reduced ? 'felt-ts-chip felt-ts-chip--static' : 'felt-ts-chip'}>
+        <span
+          tabIndex={0}
+          title={source.label}
+          className={reduced ? 'felt-ts-chip felt-ts-chip--static' : 'felt-ts-chip'}
+        >
           {content}
         </span>
       )}
 
-      {(source.href || labelDomain) && hovered && (
+      {tooltipText && hovered && (
         <span className="felt-ts-tooltip" role="tooltip">
-          {source.href || labelDomain}
+          {tooltipText}
         </span>
       )}
     </span>
@@ -205,6 +214,7 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
   );
   const [expandedMore, setExpandedMore] = useState<Record<number, boolean>>({});
   const [runCycle, setRunCycle] = useState(0);
+  const [paused, setPaused] = useState(false);
 
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
@@ -217,6 +227,15 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
     firedDoneRef.current = false;
     startTsRef.current = Date.now();
     setExpandedMore({});
+    setPaused(false);
+
+    if (steps.length === 0) {
+      setRevealedCount(0);
+      setDone(true);
+      setElapsedTenths(0);
+      setExpanded(true);
+      return;
+    }
 
     if (reduced) {
       const secs = Math.max(1, Math.round((steps.length * stepMs) / 1000));
@@ -232,24 +251,24 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
     }
 
     setRevealedCount(Math.min(1, steps.length));
-    setDone(steps.length === 0);
+    setDone(false);
     setExpanded(true);
     setElapsedTenths(0);
   }, [steps, stepMs, reduced, runCycle, collapseOnDone]);
 
   // Live timer while thinking
   useEffect(() => {
-    if (reduced || done) return;
+    if (reduced || done || paused) return;
     const id = window.setInterval(() => {
       const tenths = Math.max(0, Math.floor((Date.now() - startTsRef.current) / 100));
       setElapsedTenths(tenths);
     }, 100);
     return () => window.clearInterval(id);
-  }, [reduced, done, runCycle]);
+  }, [reduced, done, paused, runCycle]);
 
   // Step-by-step reveal cadence
   useEffect(() => {
-    if (reduced || done) return;
+    if (reduced || done || paused) return;
     if (revealedCount < steps.length) {
       const t = window.setTimeout(() => {
         setRevealedCount((c) => Math.min(steps.length, c + 1));
@@ -271,48 +290,69 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
       }
     }, Math.max(450, Math.round(stepMs * 0.65)));
     return () => window.clearTimeout(finishTimer);
-  }, [revealedCount, steps.length, stepMs, done, reduced, collapseOnDone]);
+  }, [revealedCount, steps.length, stepMs, done, paused, reduced, collapseOnDone]);
 
   // Optional loop restart after finishing
   useEffect(() => {
-    if (!loop || !done || reduced) return;
+    if (!loop || !done || paused || reduced || steps.length === 0) return;
     const t = window.setTimeout(() => {
       setRunCycle((c) => c + 1);
     }, 2600);
     return () => window.clearTimeout(t);
-  }, [loop, done, reduced]);
+  }, [loop, done, paused, reduced, steps.length]);
 
   const formattedSeconds = useMemo(() => {
+    if (steps.length === 0) return '0s';
     if (done) {
       const whole = Math.max(1, Math.round(elapsedTenths / 10));
       return `${whole}s`;
     }
     return `${(elapsedTenths / 10).toFixed(1)}s`;
-  }, [done, elapsedTenths]);
+  }, [done, elapsedTenths, steps.length]);
 
   const visibleSteps = steps.slice(0, revealedCount);
   const activeIndex = done ? -1 : revealedCount - 1;
+  const showPauseControl = !reduced && steps.length > 0 && (loop || !done);
 
   return (
     <div className={`felt-ts-root ${className}`.trim()}>
-      <button
-        type="button"
-        className="felt-ts-header"
-        aria-expanded={expanded}
-        aria-controls={stepsId}
-        onClick={() => setExpanded((v) => !v)}
-      >
-        <PixelMark3x3 twinkling={!done && !reduced} />
-        <span className={!done && !reduced ? 'felt-ts-header-text felt-ts-shimmer' : 'felt-ts-header-text'}>
-          {done ? `Worked for ${formattedSeconds}` : `Thinking · ${formattedSeconds}`}
-        </span>
-        <ChevronDown
-          size={14}
-          strokeWidth={2}
-          aria-hidden="true"
-          className={expanded ? 'felt-ts-chevron felt-ts-chevron--open' : 'felt-ts-chevron'}
-        />
-      </button>
+      <div className="felt-ts-header-row">
+        <button
+          type="button"
+          className="felt-ts-header"
+          aria-expanded={expanded}
+          aria-controls={stepsId}
+          onClick={() => setExpanded((v) => !v)}
+        >
+          <PixelMark3x3 twinkling={!done && !paused && !reduced} />
+          <span className={!done && !paused && !reduced ? 'felt-ts-header-text felt-ts-shimmer' : 'felt-ts-header-text'}>
+            {steps.length === 0
+              ? 'No thinking steps'
+              : done
+                ? `Worked for ${formattedSeconds}`
+                : paused
+                  ? `Paused · ${formattedSeconds}`
+                  : `Thinking · ${formattedSeconds}`}
+          </span>
+          <ChevronDown
+            size={14}
+            strokeWidth={2}
+            aria-hidden="true"
+            className={expanded ? 'felt-ts-chevron felt-ts-chevron--open' : 'felt-ts-chevron'}
+          />
+        </button>
+
+        {showPauseControl && (
+          <button
+            type="button"
+            className="felt-ts-pause-btn"
+            aria-label={paused ? 'Resume thinking timeline' : 'Pause thinking timeline'}
+            onClick={() => setPaused((p) => !p)}
+          >
+            {paused ? <Play size={11} aria-hidden="true" /> : <Pause size={11} aria-hidden="true" />}
+          </button>
+        )}
+      </div>
 
       <div
         id={stepsId}
@@ -356,12 +396,12 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
                   <div className="felt-ts-body">
                     <div
                       className={
-                        isActive && !reduced
+                        isActive && !paused && !reduced
                           ? 'felt-ts-step-title felt-ts-shimmer'
                           : 'felt-ts-step-title'
                       }
                     >
-                      {step.title}
+                      {(step.title ?? '').trim() || 'Untitled step'}
                     </div>
                     {step.detail && (
                       <div className="felt-ts-step-detail">{step.detail}</div>
@@ -395,7 +435,7 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
               );
             })}
 
-            {done && (
+            {done && steps.length > 0 && (
               <li
                 key="done-row"
                 className={
@@ -410,6 +450,18 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
                 <div className="felt-ts-body">
                   <div className="felt-ts-step-title felt-ts-step-title--done">
                     {doneLabel}
+                  </div>
+                </div>
+              </li>
+            )}
+            {steps.length === 0 && (
+              <li key="empty-row" className="felt-ts-step felt-ts-step--done felt-ts-step--static">
+                <div className="felt-ts-rail" aria-hidden="true">
+                  <span className="felt-ts-node" />
+                </div>
+                <div className="felt-ts-body">
+                  <div className="felt-ts-step-title felt-ts-step-title--done">
+                    No thinking steps recorded.
                   </div>
                 </div>
               </li>
@@ -430,6 +482,12 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
           container-type: inline-size;
         }
 
+        .felt-ts-header-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+        }
         .felt-ts-header {
           display: inline-flex;
           align-items: center;
@@ -440,13 +498,38 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
           background: transparent;
           color: var(--fg-muted);
           font-family: inherit;
-          font-size: 13px;
+          font-size: 0.8125rem;
           font-weight: 500;
           line-height: 1.3;
           letter-spacing: -0.01em;
           cursor: pointer;
           border-radius: 6px;
           transition: color 160ms var(--ease-out);
+        }
+        .felt-ts-pause-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 24px;
+          height: 24px;
+          padding: 0;
+          border: 1px solid var(--inset-border);
+          border-radius: 999px;
+          background: var(--soft-bg);
+          color: var(--fg-muted);
+          cursor: pointer;
+          flex-shrink: 0;
+          transition: color 140ms var(--ease-out), transform 140ms var(--ease-out);
+        }
+        .felt-ts-pause-btn:hover {
+          color: var(--fg);
+        }
+        .felt-ts-pause-btn:active {
+          transform: scale(0.96);
+        }
+        .felt-ts-pause-btn:focus-visible {
+          outline: 2px solid var(--focus-ring);
+          outline-offset: 2px;
         }
         .felt-ts-header:hover {
           color: var(--fg);
@@ -565,7 +648,7 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
         }
 
         .felt-ts-step-title {
-          font-size: 13px;
+          font-size: 0.8125rem;
           font-weight: 500;
           line-height: 1.4;
           color: var(--fg);
@@ -576,9 +659,10 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
 
         .felt-ts-step-detail {
           margin-top: 2px;
-          font-size: 12px;
+          font-size: 0.75rem;
           line-height: 1.45;
           color: var(--fg-muted);
+          white-space: pre-line;
         }
 
         .felt-ts-sources {
@@ -600,11 +684,11 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
           max-width: 100%;
           padding: 3px 8px;
           border-radius: 999px;
-          background: #ffffff;
-          color: #18181b;
-          border: 1px solid rgba(24, 24, 27, 0.1);
+          background: var(--card-bg);
+          color: var(--fg);
+          border: 1px solid var(--card-border);
           box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-          font-size: 11.5px;
+          font-size: 0.75rem;
           font-weight: 500;
           line-height: 1.35;
           text-decoration: none;
@@ -616,14 +700,14 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
         @media (hover: hover) and (pointer: fine) {
           a.felt-ts-chip:hover {
             transform: translateY(-1px);
-            border-color: rgba(24, 24, 27, 0.2);
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+            border-color: var(--fg-faint);
+            box-shadow: var(--card-shadow);
           }
         }
         a.felt-ts-chip:active {
           transform: scale(0.97);
         }
-        a.felt-ts-chip:focus-visible {
+        .felt-ts-chip:focus-visible {
           outline: 2px solid var(--focus-ring);
           outline-offset: 2px;
         }
@@ -632,18 +716,6 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
           text-overflow: ellipsis;
           white-space: nowrap;
           max-width: 180px;
-        }
-
-        html.dark .felt-ts-chip,
-        [data-theme="dark"] .felt-ts-chip {
-          background: var(--card-bg);
-          color: var(--fg);
-          border-color: var(--card-border);
-          box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-        }
-        html.dark a.felt-ts-chip:hover,
-        [data-theme="dark"] a.felt-ts-chip:hover {
-          border-color: rgba(255, 255, 255, 0.22);
         }
 
         .felt-ts-more-chip {
@@ -655,7 +727,7 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
           background: var(--soft-bg);
           color: var(--fg-muted);
           font-family: inherit;
-          font-size: 11.5px;
+          font-size: 0.75rem;
           font-weight: 500;
           line-height: 1.35;
           cursor: pointer;
@@ -670,32 +742,31 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
 
         .felt-ts-tooltip {
           position: absolute;
-          left: 0;
+          inset-inline-start: 0;
           bottom: calc(100% + 6px);
           z-index: 20;
           padding: 4px 8px;
           border-radius: 7px;
-          background: #ffffff;
-          color: #18181b;
-          border: 1px solid rgba(24, 24, 27, 0.12);
-          box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+          background: var(--card-bg);
+          color: var(--fg);
+          border: 1px solid var(--card-border);
+          box-shadow: var(--card-shadow);
           font-family: var(--font-mono);
-          font-size: 10.5px;
+          font-size: 0.75rem;
           line-height: 1.3;
           white-space: nowrap;
-          max-width: 260px;
+          max-width: 280px;
           overflow: hidden;
           text-overflow: ellipsis;
           pointer-events: none;
           transform-origin: bottom left;
           animation: felt-ts-tip-in 150ms var(--ease-out) both;
         }
-        html.dark .felt-ts-tooltip,
-        [data-theme="dark"] .felt-ts-tooltip {
-          background: var(--card-bg);
-          color: var(--fg);
-          border-color: var(--card-border);
-          box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+        [dir="rtl"] .felt-ts-tooltip {
+          transform-origin: bottom right;
+        }
+        [dir="rtl"] .felt-ts-chevron {
+          transform: translateX(3px) rotate(90deg);
         }
 
         .felt-ts-check {
@@ -820,11 +891,100 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
   );
 };
 
+type DatasetMode = 'demo' | 'worst' | 'empty' | 'one';
+
+const WORST_CASE_STEPS: ThinkingStep[] = [
+  {
+    id: 'worst-1',
+    title: 'Đặng Thị Ngọc Hân — Benachrichtigungseinstellungen & customer-feedback-from-enterprise-onboarding',
+    sources: [
+      {
+        label: 'bartholomew.fitzgerald@northwind-industries-holdings.example.com',
+        href: 'https://example.com/workspaces/acme/projects/q3-launch/docs/9f8e7d6c5b4a?tab=comments&filter=unresolved',
+        domain: 'example.com',
+      },
+      { label: '<script>alert(1)</script> & **bold**', href: 'https://ops.sub.department.region.example.test/check', domain: 'ops.sub.department.region.example.test' },
+      { label: 'Q3 Board Deck — FINAL (revised) v12 [approved by legal].pdf', href: 'https://example.org/files/q3-v12.pdf', domain: 'example.org' },
+      { label: '🦊 Fox', domain: 'fox.example.test' },
+    ],
+    moreSources: [
+      { label: 'design', domain: 'example.com' },
+      { label: 'frontend', domain: 'example.com' },
+      { label: 'q3', domain: 'example.com' },
+      { label: 'urgent', domain: 'example.com' },
+      { label: 'needs-review', domain: 'example.com' },
+      { label: 'customer-feedback-from-enterprise-onboarding', domain: 'example.com' },
+      { label: 'Paramètres de confidentialité et de sécurité', domain: 'example.com' },
+      { label: 'IMG_20250914_183022_HDR_portrait_edited_edited.HEIC', domain: 'example.com' },
+    ],
+  },
+  {
+    id: 'worst-2',
+    title: 'نور الهدى عبد الرحمن — مراجعة العقد',
+    detail: 'Senior Product Design Engineer, Platform Infrastructure — Paramètres de confidentialité et de sécurité',
+    sources: [{ label: 'a@b.test', domain: 'b.test' }],
+    moreSources: [{ label: 'Aleksandra Wiśniewska-Kowalczyk', domain: 'example.com' }],
+  },
+  {
+    id: 'worst-3',
+    title: '王秀英 — 9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f',
+    sources: [],
+    moreSources: [],
+  },
+  {
+    id: 'worst-4',
+    title: '   ',
+    detail: 'Line one\nLine two',
+  },
+];
+
+const EMPTY_STEPS: ThinkingStep[] = [];
+
+const ONE_STEP: ThinkingStep[] = [
+  {
+    id: 'one-1',
+    title: 'Jo',
+    detail: '1 sources',
+    sources: [{ label: 'Single source', href: 'https://example.com/1', domain: 'example.com' }],
+  },
+];
+
+function readDataModeFromUrl(): DatasetMode {
+  if (typeof window === 'undefined') return 'demo';
+  const v = new URLSearchParams(window.location.search).get('data');
+  return v === 'worst' || v === 'empty' || v === 'one' ? v : 'demo';
+}
+
+const IS_DEV = Boolean((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV);
+
 export const ThinkingStateDemo: React.FC = () => {
   const [replayKey, setReplayKey] = useState(0);
   const [collapseOnDone, setCollapseOnDone] = useState(false);
   const [loop, setLoop] = useState(false);
   const [lastDoneSeconds, setLastDoneSeconds] = useState<number | null>(null);
+  const [dataMode, setDataMode] = useState<DatasetMode>(() =>
+    IS_DEV ? readDataModeFromUrl() : 'demo'
+  );
+
+  const activeSteps =
+    dataMode === 'worst'
+      ? WORST_CASE_STEPS
+      : dataMode === 'empty'
+        ? EMPTY_STEPS
+        : dataMode === 'one'
+          ? ONE_STEP
+          : DEFAULT_STEPS;
+
+  const selectDataMode = (mode: DatasetMode) => {
+    setDataMode(mode);
+    setLastDoneSeconds(null);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      if (mode === 'demo') url.searchParams.delete('data');
+      else url.searchParams.set('data', mode);
+      window.history.replaceState({}, '', url.toString());
+    }
+  };
 
   const handleReplay = () => {
     setLastDoneSeconds(null);
@@ -834,8 +994,8 @@ export const ThinkingStateDemo: React.FC = () => {
   return (
     <div style={{ width: '100%', maxWidth: '520px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
       <ThinkingState
-        key={`${replayKey}-${collapseOnDone}-${loop}`}
-        steps={DEFAULT_STEPS}
+        key={`${dataMode}-${replayKey}-${collapseOnDone}-${loop}`}
+        steps={activeSteps}
         stepMs={1800}
         collapseOnDone={collapseOnDone}
         loop={loop}
@@ -871,7 +1031,7 @@ export const ThinkingStateDemo: React.FC = () => {
             Loop
           </label>
           {lastDoneSeconds !== null && (
-            <span style={{ fontVariantNumeric: 'tabular-nums', color: 'var(--fg-faint)' }}>
+            <span style={{ fontVariantNumeric: 'tabular-nums', color: 'var(--fg-muted)' }}>
               onDone({lastDoneSeconds}s)
             </span>
           )}
@@ -887,6 +1047,61 @@ export const ThinkingStateDemo: React.FC = () => {
           Replay
         </button>
       </div>
+
+      {IS_DEV && (
+        <div
+          role="group"
+          aria-label="Break UI dataset toggle"
+          style={{
+            position: 'fixed',
+            bottom: '14px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 9999,
+            display: 'inline-flex',
+            gap: '2px',
+            padding: '3px',
+            borderRadius: '999px',
+            background: '#e4e4e7',
+            border: '1px solid rgba(0, 0, 0, 0.1)',
+            boxShadow: '0 4px 14px rgba(0, 0, 0, 0.14)',
+            fontFamily: 'system-ui, -apple-system, sans-serif',
+            fontSize: '11.5px',
+          }}
+        >
+          {(
+            [
+              ['demo', 'Demo'],
+              ['worst', 'Worst case'],
+              ['empty', 'Empty'],
+              ['one', 'One'],
+            ] as const
+          ).map(([id, label]) => {
+            const active = dataMode === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => selectDataMode(id)}
+                style={{
+                  border: 'none',
+                  borderRadius: '999px',
+                  padding: '4px 10px',
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                  fontSize: 'inherit',
+                  fontWeight: active ? 600 : 500,
+                  background: active ? '#ffffff' : 'transparent',
+                  color: active ? '#111113' : '#52525b',
+                  boxShadow: active ? '0 1px 2px rgba(0, 0, 0, 0.12)' : 'none',
+                }}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };
