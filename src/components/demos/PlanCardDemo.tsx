@@ -312,7 +312,7 @@ export const PlanCardDemo: React.FC<PlanCardProps> = ({
         className="felt-card"
         style={{
           width: '100%',
-          maxWidth: '442px',
+          maxWidth: '488px',
           borderRadius: '20px',
           padding: '10px',
           display: 'flex',
@@ -650,7 +650,8 @@ export const PlanCardDemo: React.FC<PlanCardProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: '12px',
+            flexWrap: 'wrap',
+            gap: '10px 14px',
             padding: '4px 6px 2px',
           }}
         >
@@ -674,7 +675,7 @@ export const PlanCardDemo: React.FC<PlanCardProps> = ({
                 >
                   ~{totalMinutes} min
                 </div>
-                <div style={{ fontSize: '11.5px', color: 'var(--fg-muted)', whiteSpace: 'nowrap' }}>
+                <div style={{ fontSize: '11.5px', color: 'var(--fg-muted)', lineHeight: 1.35 }}>
                   About {totalCredits} credits · {note}
                 </div>
               </>
