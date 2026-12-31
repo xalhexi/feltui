@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Cpu, Database, MessageSquare, Sparkles, Webhook } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Code2, Cpu, Database, MessageSquare, Search, Sparkles } from 'lucide-react';
 
 export interface CacheSource {
   id: string;
@@ -79,8 +79,8 @@ const PixelMark: React.FC<{ seed: string }> = ({ seed }) => {
         const c = i % 2;
         return (
           <React.Fragment key={i}>
-            <rect x={c * 4} y={r * 4} width="3.2" height="3.2" rx="0.6" />
-            <rect x={(3 - c) * 4} y={r * 4} width="3.2" height="3.2" rx="0.6" />
+            <rect x={c * 4} y={r * 4} width="3" height="3" rx="0.6" />
+            <rect x={(3 - c) * 4} y={r * 4} width="3" height="3" rx="0.6" />
           </React.Fragment>
         );
       })}
@@ -143,45 +143,32 @@ interface NormalizedModel extends CacheModel {
   isGrouped?: boolean;
 }
 
-interface FlowPath {
+interface NodeBar {
+  id: string;
+  x: number;
+  yTop: number;
+  yBot: number;
+}
+
+interface FlowRibbon {
   id: string;
   label: string;
   rate: number;
   kind: 'hit' | 'miss' | 'model-ok' | 'model-err';
   sourceId?: string;
   x0: number;
-  y0: number;
+  y0Top: number;
+  y0Bot: number;
   x1: number;
-  y1: number;
-  width: number;
-  color: string;
-  packetColor: string;
+  y1Top: number;
+  y1Bot: number;
   speed: number;
   density: number;
 }
 
-function cubicPoint(
-  t: number,
-  x0: number,
-  y0: number,
-  cx0: number,
-  cy0: number,
-  cx1: number,
-  cy1: number,
-  x1: number,
-  y1: number
-) {
+function cubicScalar(t: number, a: number, b: number, c: number, d: number) {
   const mt = 1 - t;
-  const mt2 = mt * mt;
-  const t2 = t * t;
-  const a = mt2 * mt;
-  const b = 3 * mt2 * t;
-  const c = 3 * mt * t2;
-  const d = t2 * t;
-  return {
-    x: a * x0 + b * cx0 + c * cx1 + d * x1,
-    y: a * y0 + b * cy0 + c * cy1 + d * y1,
-  };
+  return mt * mt * mt * a + 3 * mt * mt * t * b + 3 * mt * t * t * c + t * t * t * d;
 }
 
 function distToSegmentSq(px: number, py: number, x1: number, y1: number, x2: number, y2: number) {
@@ -218,11 +205,11 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
   const activeRange = ranges.find((r) => r.id === activeRangeId) ?? ranges[0];
 
   const [followedSourceId, setFollowedSourceId] = useState<string | null>(null);
-  const [stageSize, setStageSize] = useState<{ w: number; h: number }>({ w: 560, h: 224 });
+  const [stageSize, setStageSize] = useState<{ w: number; h: number }>({ w: 580, h: 256 });
   const [hoveredPath, setHoveredPath] = useState<{
     label: string;
     rate: number;
-    kind: FlowPath['kind'];
+    kind: FlowRibbon['kind'];
     x: number;
     y: number;
   } | null>(null);
@@ -326,7 +313,7 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
     const ro = new ResizeObserver((entries) => {
       const rect = entries[0]?.contentRect;
       if (rect && rect.width > 0) {
-        setStageSize({ w: Math.round(rect.width), h: 224 });
+        setStageSize({ w: Math.round(rect.width), h: 256 });
       }
     });
     ro.observe(el);
@@ -362,183 +349,224 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
     return () => obs.disconnect();
   }, []);
 
-  // Layout geometry for columns
-  const layout = useMemo(() => {
+  // Build proportional node bars and stacked ribbons
+  const { bars, ribbons, errorsY, colXs } = useMemo(() => {
     const w = stageSize.w;
     const h = stageSize.h;
-    const isNarrowStage = w < 460;
+    const isNarrow = w < 460;
     const xCols = [
-      isNarrowStage ? 44 : 96,
-      Math.round(w * 0.37),
+      isNarrow ? 34 : 92,
+      Math.round(w * 0.34),
       Math.round(w * 0.66),
-      w - (isNarrowStage ? 78 : 96),
+      w - (isNarrow ? 42 : 92),
     ];
 
-    const distributeY = (count: number, topPad = 28, botPad = 28) => {
-      if (count <= 1) return [h / 2];
-      const span = h - topPad - botPad;
-      return Array.from({ length: count }, (_, i) => topPad + (span * i) / (count - 1));
-    };
-
-    const sourceYs = distributeY(normSources.length, 30, 30);
-    const cacheHitY = Math.round(h * 0.3);
-    const cacheMissY = Math.round(h * 0.68);
-    const modelYs = distributeY(normModels.length, 46, 36);
-    const answeredY = Math.round(h * 0.34);
-    const errorsY = Math.round(h * 0.78);
-
-    return { w, h, xCols, sourceYs, cacheHitY, cacheMissY, modelYs, answeredY, errorsY };
-  }, [stageSize, normSources.length, normModels.length]);
-
-  // Build flow paths
-  const paths = useMemo<FlowPath[]>(() => {
-    const rootStyle =
-      typeof window !== 'undefined' && rootRef.current
-        ? getComputedStyle(rootRef.current)
-        : null;
-    const fgMuted = rootStyle?.getPropertyValue('--fg-muted').trim() || '#71717a';
-    const accentBlue = rootStyle?.getPropertyValue('--accent-blue').trim() || '#2563eb';
-    const statusPaid = rootStyle?.getPropertyValue('--status-paid').trim() || '#16a34a';
-    const statusOverdue = rootStyle?.getPropertyValue('--status-overdue').trim() || '#dc2626';
-
     const totalAllRate = normSources.reduce((acc, s) => acc + s.rate, 0) || 1;
-    const totalMissAll = normSources.reduce((acc, s) => acc + s.rate * (1 - s.hitRate), 0);
     const totalHitAll = normSources.reduce((acc, s) => acc + s.rate * s.hitRate, 0);
+    const totalMissAll = Math.max(0, totalAllRate - totalHitAll);
+    const weightedErr = normModels.reduce((acc, m) => acc + m.share * m.errorRate, 0);
+    const totalOkAll = Math.max(0, totalAllRate - totalMissAll * weightedErr);
 
-    const out: FlowPath[] = [];
-    const { xCols, sourceYs, cacheHitY, cacheMissY, modelYs, answeredY, errorsY } = layout;
+    const scaleH = 124; // total pixel height budget for 100% of traffic
 
-    const bandWidth = (rate: number) => Math.max(4, Math.min(20, 4 + (rate / totalAllRate) * 20));
+    // Column 0: Source bars
+    const srcHeights = normSources.map((s) => Math.max(14, (s.rate / totalAllRate) * scaleH));
+    const srcGap = normSources.length > 1 ? Math.min(20, Math.max(10, (h - 70 - srcHeights.reduce((a, b) => a + b, 0)) / (normSources.length - 1))) : 0;
+    const totalSrcSpan = srcHeights.reduce((a, b) => a + b, 0) + srcGap * Math.max(0, normSources.length - 1);
+    let srcY = Math.round((h - totalSrcSpan) / 2) + 8;
+    const sourceBars: NodeBar[] = normSources.map((s, i) => {
+      const bh = srcHeights[i];
+      const bar = { id: s.id, x: xCols[0], yTop: srcY, yBot: srcY + bh };
+      srcY += bh + srcGap;
+      return bar;
+    });
+
+    // Column 1: Cache hit & Miss bars
+    const hitH = Math.max(16, (totalHitAll / totalAllRate) * scaleH);
+    const missH = Math.max(14, (totalMissAll / totalAllRate) * scaleH);
+    const hitTop = 44;
+    const hitBar: NodeBar = { id: 'cache-hit', x: xCols[1], yTop: hitTop, yBot: hitTop + hitH };
+    const missTop = Math.max(hitBar.yBot + 36, Math.round(h * 0.56));
+    const missBar: NodeBar = { id: 'cache-miss', x: xCols[1], yTop: missTop, yBot: missTop + missH };
+
+    // Column 2: Model bars
+    const modelHeights = normModels.map((m) => Math.max(12, ((totalMissAll * m.share) / totalAllRate) * scaleH));
+    const modelTopStart = Math.max(hitBar.yBot + 24, Math.round(h * 0.5));
+    const modelGap = 28;
+    let mY = modelTopStart;
+    const modelBars: NodeBar[] = normModels.map((m, i) => {
+      const mh = modelHeights[i];
+      const bar = { id: m.id, x: xCols[2], yTop: mY, yBot: mY + mh };
+      mY += mh + modelGap;
+      return bar;
+    });
+
+    // Column 3: Answered bar & Errors anchor
+    const ansH = Math.max(24, (totalOkAll / totalAllRate) * scaleH);
+    const ansTop = Math.round((h - ansH) * 0.42);
+    const answeredBar: NodeBar = { id: 'answered', x: xCols[3], yTop: ansTop, yBot: ansTop + ansH };
+    const errY = Math.min(h - 24, Math.max(answeredBar.yBot + 32, Math.round(h * 0.84)));
+
+    const outRibbons: FlowRibbon[] = [];
+
+    // Track stacking cursors on target bars
+    let hitInCursor = hitBar.yTop;
+    let missInCursor = missBar.yTop;
 
     // 1. Sources -> Cache hit & Miss
     normSources.forEach((src, i) => {
-      const y0 = sourceYs[i];
+      const sBar = sourceBars[i];
+      const sH = sBar.yBot - sBar.yTop;
+      const hitSliceH = sH * src.hitRate;
+      const missSliceH = sH - hitSliceH;
+
       const hitR = src.rate * src.hitRate;
       const missR = src.rate * (1 - src.hitRate);
-      if (hitR > 0) {
-        out.push({
+
+      if (hitR > 0 && hitSliceH > 0.5) {
+        const targetSliceH = totalHitAll > 0 ? hitH * (hitR / totalHitAll) : 0;
+        outRibbons.push({
           id: `src-hit-${src.id}`,
           label: `${src.name} → Cache hit`,
           rate: hitR,
           kind: 'hit',
           sourceId: src.id,
           x0: xCols[0],
-          y0,
+          y0Top: sBar.yTop,
+          y0Bot: sBar.yTop + hitSliceH,
           x1: xCols[1],
-          y1: cacheHitY,
-          width: bandWidth(hitR),
-          color: fgMuted,
-          packetColor: statusPaid,
+          y1Top: hitInCursor,
+          y1Bot: hitInCursor + targetSliceH,
           speed: 0.22 + (hitR / totalAllRate) * 0.14,
-          density: Math.max(1, Math.round((hitR / totalAllRate) * 6)),
+          density: Math.max(2, Math.round((hitR / totalAllRate) * 7)),
         });
+        hitInCursor += targetSliceH;
       }
-      if (missR > 0) {
-        out.push({
+
+      if (missR > 0 && missSliceH > 0.5) {
+        const targetSliceH = totalMissAll > 0 ? missH * (missR / totalMissAll) : 0;
+        outRibbons.push({
           id: `src-miss-${src.id}`,
           label: `${src.name} → Miss`,
           rate: missR,
           kind: 'miss',
           sourceId: src.id,
           x0: xCols[0],
-          y0,
+          y0Top: sBar.yTop + hitSliceH,
+          y0Bot: sBar.yBot,
           x1: xCols[1],
-          y1: cacheMissY,
-          width: bandWidth(missR),
-          color: fgMuted,
-          packetColor: accentBlue,
-          speed: 0.2 + (missR / totalAllRate) * 0.14,
-          density: Math.max(1, Math.round((missR / totalAllRate) * 5)),
+          y1Top: missInCursor,
+          y1Bot: missInCursor + targetSliceH,
+          speed: 0.2 + (missR / totalAllRate) * 0.12,
+          density: Math.max(1, Math.round((missR / totalAllRate) * 6)),
         });
+        missInCursor += targetSliceH;
       }
     });
 
     // 2. Cache hit -> Answered
+    const ansHitSliceH = totalOkAll > 0 ? ansH * (totalHitAll / totalOkAll) : ansH;
+    let ansCursor = answeredBar.yTop;
     if (totalHitAll > 0) {
-      out.push({
+      outRibbons.push({
         id: 'hit-answered',
         label: 'Cache hit → Answered',
         rate: totalHitAll,
         kind: 'hit',
         x0: xCols[1],
-        y0: cacheHitY,
+        y0Top: hitBar.yTop,
+        y0Bot: hitBar.yBot,
         x1: xCols[3],
-        y1: answeredY,
-        width: bandWidth(totalHitAll),
-        color: fgMuted,
-        packetColor: statusPaid,
-        speed: 0.26,
-        density: Math.max(2, Math.round((totalHitAll / totalAllRate) * 7)),
+        y1Top: ansCursor,
+        y1Bot: ansCursor + ansHitSliceH,
+        speed: 0.24,
+        density: Math.max(4, Math.round((totalHitAll / totalAllRate) * 9)),
       });
+      ansCursor += ansHitSliceH;
     }
 
-    // 3. Miss -> Models -> Answered / Errors
+    // 3. Miss -> Models -> Answered & Errors
+    let missOutCursor = missBar.yTop;
     normModels.forEach((m, i) => {
-      const mY = modelYs[i];
+      const mBar = modelBars[i];
       const mRate = totalMissAll * m.share;
       if (mRate <= 0) return;
 
-      out.push({
+      const missOutSliceH = missH * m.share;
+      outRibbons.push({
         id: `miss-model-${m.id}`,
         label: `Miss → ${m.name}`,
         rate: mRate,
         kind: 'miss',
         x0: xCols[1],
-        y0: cacheMissY,
+        y0Top: missOutCursor,
+        y0Bot: missOutCursor + missOutSliceH,
         x1: xCols[2],
-        y1: mY,
-        width: bandWidth(mRate),
-        color: fgMuted,
-        packetColor: accentBlue,
+        y1Top: mBar.yTop,
+        y1Bot: mBar.yBot,
         speed: 0.21,
-        density: Math.max(1, Math.round((mRate / totalAllRate) * 6)),
+        density: Math.max(2, Math.round((mRate / totalAllRate) * 7)),
       });
+      missOutCursor += missOutSliceH;
 
       const errR = mRate * m.errorRate;
       const okR = mRate - errR;
+      const ansModelSliceH = totalOkAll > 0 ? ansH * (okR / totalOkAll) : 0;
+
       if (okR > 0) {
-        out.push({
+        outRibbons.push({
           id: `model-ok-${m.id}`,
           label: `${m.name} → Answered`,
           rate: okR,
           kind: 'model-ok',
           x0: xCols[2],
-          y0: mY,
+          y0Top: mBar.yTop,
+          y0Bot: mBar.yBot,
           x1: xCols[3],
-          y1: answeredY,
-          width: bandWidth(okR),
-          color: fgMuted,
-          packetColor: statusPaid,
-          speed: 0.24,
-          density: Math.max(1, Math.round((okR / totalAllRate) * 6)),
+          y1Top: ansCursor,
+          y1Bot: ansCursor + ansModelSliceH,
+          speed: 0.23,
+          density: Math.max(2, Math.round((okR / totalAllRate) * 7)),
         });
+        ansCursor += ansModelSliceH;
       }
+
       if (errR > 0.01) {
-        out.push({
+        outRibbons.push({
           id: `model-err-${m.id}`,
           label: `${m.name} → Errors`,
           rate: errR,
           kind: 'model-err',
           x0: xCols[2],
-          y0: mY,
+          y0Top: mBar.yBot - 2,
+          y0Bot: mBar.yBot,
           x1: xCols[3],
-          y1: errorsY,
-          width: Math.max(4, bandWidth(errR)),
-          color: statusOverdue,
-          packetColor: statusOverdue,
-          speed: 0.19,
-          density: Math.max(1, Math.round((errR / totalAllRate) * 4)),
+          y1Top: errY - 1,
+          y1Bot: errY + 1,
+          speed: 0.18,
+          density: 2,
         });
       }
     });
 
-    return out;
-  }, [layout, normSources, normModels, themeTick]);
+    return {
+      bars: {
+        sources: sourceBars,
+        hit: hitBar,
+        miss: missBar,
+        models: modelBars,
+        answered: answeredBar,
+      },
+      ribbons: outRibbons,
+      errorsY: errY,
+      colXs: xCols,
+    };
+  }, [stageSize, normSources, normModels]);
 
   const elapsedRef = useRef(0);
   const lastFrameRef = useRef<number | null>(null);
 
-  // Draw quiet block bands + gliding packets on canvas
+  // Draw pixel-block matrix ribbons + gliding glowing packets + dashed red error lines
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -546,8 +574,22 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
     if (!ctx) return;
 
     const dpr = window.devicePixelRatio || 1;
-    canvas.width = layout.w * dpr;
-    canvas.height = layout.h * dpr;
+    canvas.width = stageSize.w * dpr;
+    canvas.height = stageSize.h * dpr;
+
+    const rootStyle =
+      typeof window !== 'undefined' && rootRef.current
+        ? getComputedStyle(rootRef.current)
+        : null;
+    const fgFaint = rootStyle?.getPropertyValue('--fg-faint').trim() || '#71717a';
+    const accentBlue = rootStyle?.getPropertyValue('--accent-blue').trim() || '#3b82f6';
+    const statusOverdue = rootStyle?.getPropertyValue('--status-overdue').trim() || '#dc2626';
+    const isDark =
+      document.documentElement.classList.contains('dark') ||
+      document.documentElement.getAttribute('data-theme') === 'dark';
+
+    const packetBright = isDark ? '#93c5fd' : accentBlue;
+    const packetCore = isDark ? '#e0f2fe' : '#60a5fa';
 
     let rafId = 0;
     lastFrameRef.current = performance.now();
@@ -558,65 +600,97 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
       }
       lastFrameRef.current = now;
       const elapsedSec = elapsedRef.current;
+
       ctx.save();
       ctx.scale(dpr, dpr);
-      ctx.clearRect(0, 0, layout.w, layout.h);
+      ctx.clearRect(0, 0, stageSize.w, stageSize.h);
 
-      for (const path of paths) {
+      const stepX = 4;
+      const stepY = 4;
+      const block = 2.5;
+
+      for (const rib of ribbons) {
         const isDimmed =
           followedSourceId !== null &&
-          path.sourceId !== undefined &&
-          path.sourceId !== followedSourceId;
-        const baseAlpha = isDimmed ? 0.1 : 0.22;
-        const packetAlpha = isDimmed ? 0.16 : 0.92;
+          rib.sourceId !== undefined &&
+          rib.sourceId !== followedSourceId;
 
-        const dx = path.x1 - path.x0;
-        const cx0 = path.x0 + dx * 0.48;
-        const cy0 = path.y0;
-        const cx1 = path.x1 - dx * 0.48;
-        const cy1 = path.y1;
+        if (rib.kind === 'model-err') {
+          const dx = rib.x1 - rib.x0;
+          const y0 = (rib.y0Top + rib.y0Bot) / 2;
+          const y1 = (rib.y1Top + rib.y1Bot) / 2;
+          const cx0 = rib.x0 + dx * 0.45;
+          const cx1 = rib.x1 - dx * 0.45;
 
-        const rows = Math.max(1, Math.round(path.width / 4.5));
-        const steps = Math.max(14, Math.round(Math.hypot(dx, path.y1 - path.y0) / 7));
-        const blockSize = 3;
+          ctx.save();
+          ctx.strokeStyle = statusOverdue;
+          ctx.globalAlpha = isDimmed ? 0.18 : 0.52;
+          ctx.lineWidth = 1.25;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.moveTo(rib.x0 + 3, y0);
+          ctx.bezierCurveTo(cx0, y0, cx1, y1, rib.x1 - 3, y1);
+          ctx.stroke();
 
-        // Quiet blocks along the band
-        ctx.fillStyle = path.color;
+          // Small gliding red pulse along the dashed error line
+          ctx.setLineDash([]);
+          ctx.fillStyle = statusOverdue;
+          ctx.globalAlpha = isDimmed ? 0.2 : 0.95;
+          for (let p = 0; p < rib.density; p++) {
+            const t = ((elapsedSec * rib.speed + p / rib.density) % 1 + 1) % 1;
+            if (t < 0.04 || t > 0.96) continue;
+            const px = cubicScalar(t, rib.x0 + 3, cx0, cx1, rib.x1 - 3);
+            const py = cubicScalar(t, y0, y0, y1, y1);
+            ctx.fillRect(px - 1.5, py - 1.5, 3, 3);
+          }
+          ctx.restore();
+          continue;
+        }
+
+        const xStart = rib.x0 + 5;
+        const xEnd = rib.x1 - 5;
+        const spanX = xEnd - xStart;
+        if (spanX <= 0) continue;
+
+        const baseAlpha = isDimmed ? 0.07 : isDark ? 0.2 : 0.16;
+        const cols = Math.floor(spanX / stepX);
+
+        // 1. Quiet pixel-grid blocks across the ribbon
+        ctx.fillStyle = fgFaint;
         ctx.globalAlpha = baseAlpha;
-        for (let s = 1; s < steps; s++) {
-          const t = s / steps;
-          const pt = cubicPoint(t, path.x0, path.y0, cx0, cy0, cx1, cy1, path.x1, path.y1);
-          for (let r = 0; r < rows; r++) {
-            const offset = (r - (rows - 1) / 2) * 4.2;
-            ctx.fillRect(
-              Math.round(pt.x - blockSize / 2),
-              Math.round(pt.y + offset - blockSize / 2),
-              blockSize,
-              blockSize
-            );
+        for (let c = 0; c <= cols; c++) {
+          const x = xStart + c * stepX;
+          const t = (x - rib.x0) / (rib.x1 - rib.x0);
+          const yTop = cubicScalar(t, rib.y0Top, rib.y0Top, rib.y1Top, rib.y1Top);
+          const yBot = cubicScalar(t, rib.y0Bot, rib.y0Bot, rib.y1Bot, rib.y1Bot);
+
+          const gTop = Math.ceil(yTop / stepY) * stepY;
+          const gBot = Math.floor(yBot / stepY) * stepY;
+          for (let y = gTop; y <= gBot; y += stepY) {
+            ctx.fillRect(x, y, block, block);
           }
         }
 
-        // Gliding packets of brighter blocks
-        ctx.fillStyle = path.packetColor;
-        const packetCount = path.density;
+        // 2. Gliding bright packets along rows of the ribbon
+        const packetCount = rib.density;
         for (let p = 0; p < packetCount; p++) {
-          const baseT = ((elapsedSec * path.speed + p / packetCount) % 1 + 1) % 1;
-          for (let trail = 0; trail < 3; trail++) {
-            const t = baseT - trail * 0.018;
-            if (t <= 0.02 || t >= 0.98) continue;
-            const pt = cubicPoint(t, path.x0, path.y0, cx0, cy0, cx1, cy1, path.x1, path.y1);
-            ctx.globalAlpha = packetAlpha * (1 - trail * 0.28);
-            for (let r = 0; r < rows; r++) {
-              if ((r + p) % 2 === 1 && rows > 2) continue;
-              const offset = (r - (rows - 1) / 2) * 4.2;
-              ctx.fillRect(
-                Math.round(pt.x - blockSize / 2),
-                Math.round(pt.y + offset - blockSize / 2),
-                blockSize,
-                blockSize
-              );
-            }
+          const headT = ((elapsedSec * rib.speed + p / packetCount) % 1 + 1) % 1;
+          const laneFrac = ((p * 0.6180339887) % 1);
+          for (let trail = 0; trail < 5; trail++) {
+            const t = headT - trail * 0.016;
+            if (t <= 0.03 || t >= 0.97) continue;
+            const rawX = rib.x0 + t * (rib.x1 - rib.x0);
+            const snappedX = xStart + Math.round((rawX - xStart) / stepX) * stepX;
+            if (snappedX < xStart || snappedX > xEnd) continue;
+
+            const yTop = cubicScalar(t, rib.y0Top, rib.y0Top, rib.y1Top, rib.y1Top);
+            const yBot = cubicScalar(t, rib.y0Bot, rib.y0Bot, rib.y1Bot, rib.y1Bot);
+            const yCenter = yTop + laneFrac * Math.max(0, yBot - yTop - stepY);
+            const snappedY = Math.round(yCenter / stepY) * stepY;
+
+            ctx.fillStyle = trail < 2 ? packetCore : packetBright;
+            ctx.globalAlpha = (isDimmed ? 0.14 : 0.92) * (1 - trail * 0.18);
+            ctx.fillRect(snappedX, snappedY, block, block);
           }
         }
       }
@@ -632,7 +706,7 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
       if (rafId) window.cancelAnimationFrame(rafId);
       lastFrameRef.current = null;
     };
-  }, [layout, paths, followedSourceId, reduced, isVisible, isTabActive]);
+  }, [stageSize, ribbons, followedSourceId, reduced, isVisible, isTabActive, themeTick]);
 
   // Pointer hit-testing for path hover card
   const handleStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -642,18 +716,21 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
     const px = e.clientX - rect.left;
     const py = e.clientY - rect.top;
 
-    let best: { path: FlowPath; distSq: number } | null = null;
-    for (const path of paths) {
-      const dx = path.x1 - path.x0;
-      const cx0 = path.x0 + dx * 0.48;
-      const cx1 = path.x1 - dx * 0.48;
-      let prev = { x: path.x0, y: path.y0 };
-      for (let s = 1; s <= 12; s++) {
-        const pt = cubicPoint(s / 12, path.x0, path.y0, cx0, path.y0, cx1, path.y1, path.x1, path.y1);
+    let best: { rib: FlowRibbon; distSq: number } | null = null;
+    for (const rib of ribbons) {
+      const y0 = (rib.y0Top + rib.y0Bot) / 2;
+      const y1 = (rib.y1Top + rib.y1Bot) / 2;
+      const bandHalf = Math.max(10, ((rib.y0Bot - rib.y0Top) + (rib.y1Bot - rib.y1Top)) / 4);
+      let prev = { x: rib.x0, y: y0 };
+      for (let s = 1; s <= 10; s++) {
+        const t = s / 10;
+        const pt = {
+          x: rib.x0 + t * (rib.x1 - rib.x0),
+          y: cubicScalar(t, y0, y0, y1, y1),
+        };
         const dSq = distToSegmentSq(px, py, prev.x, prev.y, pt.x, pt.y);
-        const hitRadius = Math.max(10, path.width * 0.75);
-        if (dSq <= hitRadius * hitRadius && (!best || dSq < best.distSq)) {
-          best = { path, distSq: dSq };
+        if (dSq <= bandHalf * bandHalf && (!best || dSq < best.distSq)) {
+          best = { rib, distSq: dSq };
         }
         prev = pt;
       }
@@ -661,11 +738,11 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
 
     if (best) {
       setHoveredPath({
-        label: best.path.label,
-        rate: best.path.rate,
-        kind: best.path.kind,
-        x: Math.max(70, Math.min(layout.w - 70, px)),
-        y: Math.max(24, py - 14),
+        label: best.rib.label,
+        rate: best.rib.rate,
+        kind: best.rib.kind,
+        x: Math.max(76, Math.min(stageSize.w - 76, px)),
+        y: Math.max(26, py - 14),
       });
     } else {
       setHoveredPath(null);
@@ -698,12 +775,15 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
   return (
     <section ref={rootRef} className={`felt-cf-root ${className}`.trim()}>
       <header className="felt-cf-header">
-        <div className="felt-cf-title-group">
-          <div className="felt-cf-title-row">
-            <PixelMark seed={agent} />
-            <h3 className="felt-cf-title">{title}</h3>
-          </div>
-          {subtitle && <p className="felt-cf-subtitle">{subtitle}</p>}
+        <div className="felt-cf-title-row">
+          <PixelMark seed={agent} />
+          <h3 className="felt-cf-title">{title}</h3>
+          {subtitle && (
+            <>
+              <span className="felt-cf-title-sep" aria-hidden="true">|</span>
+              <span className="felt-cf-subtitle">{subtitle}</span>
+            </>
+          )}
         </div>
 
         <div className="felt-cf-radiogroup" role="radiogroup" aria-label="Time period">
@@ -741,7 +821,7 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
               className="felt-cf-delta"
               data-positive={deltaPts >= 0 ? 'true' : 'false'}
             >
-              {deltaPts >= 0 ? '▲' : '▼'} {Math.abs(deltaPts).toFixed(1)} pts
+              {deltaPts >= 0 ? '↗' : '↘'} {Math.abs(deltaPts).toFixed(1)} pts
             </span>
           )}
         </div>
@@ -762,16 +842,55 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
       >
         <canvas ref={canvasRef} className="felt-cf-canvas" />
 
-        {/* Column 1: Source tags */}
+        {/* Vertical blue node bars */}
+        {bars.sources.map((b) => {
+          const dimmed = followedSourceId !== null && followedSourceId !== b.id;
+          return (
+            <span
+              key={`bar-${b.id}`}
+              aria-hidden="true"
+              className="felt-cf-bar"
+              data-dimmed={dimmed ? 'true' : 'false'}
+              style={{ left: `${b.x}px`, top: `${b.yTop}px`, height: `${b.yBot - b.yTop}px` }}
+            />
+          );
+        })}
+        <span
+          aria-hidden="true"
+          className="felt-cf-bar"
+          style={{ left: `${bars.hit.x}px`, top: `${bars.hit.yTop}px`, height: `${bars.hit.yBot - bars.hit.yTop}px` }}
+        />
+        <span
+          aria-hidden="true"
+          className="felt-cf-bar"
+          style={{ left: `${bars.miss.x}px`, top: `${bars.miss.yTop}px`, height: `${bars.miss.yBot - bars.miss.yTop}px` }}
+        />
+        {bars.models.map((b) => (
+          <span
+            key={`bar-${b.id}`}
+            aria-hidden="true"
+            className="felt-cf-bar"
+            style={{ left: `${b.x}px`, top: `${b.yTop}px`, height: `${b.yBot - b.yTop}px` }}
+          />
+        ))}
+        <span
+          aria-hidden="true"
+          className="felt-cf-bar"
+          style={{ left: `${bars.answered.x}px`, top: `${bars.answered.yTop}px`, height: `${bars.answered.yBot - bars.answered.yTop}px` }}
+        />
+
+        {/* Column 0: Source tags (left of bar) */}
         {normSources.map((src, i) => {
+          const bar = bars.sources[i];
+          const midY = (bar.yTop + bar.yBot) / 2;
           const dimmed = followedSourceId !== null && followedSourceId !== src.id;
           return (
             <div
               key={src.id}
-              className="felt-cf-tag felt-cf-tag--source"
+              className="felt-cf-tag felt-cf-tag--left"
               title={src.name}
               data-dimmed={dimmed ? 'true' : 'false'}
-              style={{ left: `${layout.xCols[0]}px`, top: `${layout.sourceYs[i]}px` }}
+              style={{ left: `${bar.x - 8}px`, top: `${midY}px` }}
             >
               {src.logo && <span className="felt-cf-tag-ico">{src.logo}</span>}
               <span className="felt-cf-tag-text">{src.name}</span>
@@ -779,46 +898,52 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
           );
         })}
 
-        {/* Column 2: Cache hit / Miss */}
+        {/* Column 1: Cache hit & Miss tags (above bar) */}
         <div
-          className="felt-cf-tag felt-cf-tag--center"
-          style={{ left: `${layout.xCols[1]}px`, top: `${layout.cacheHitY}px` }}
+          className="felt-cf-tag felt-cf-tag--above"
+          style={{ left: `${bars.hit.x}px`, top: `${bars.hit.yTop - 6}px` }}
         >
-          <span className="felt-cf-dot felt-cf-dot--hit" aria-hidden="true" />
+          <Database size={11} aria-hidden="true" className="felt-cf-tag-ico" />
           <span className="felt-cf-tag-text felt-cf-tag-text--keep">Cache hit</span>
         </div>
         <div
-          className="felt-cf-tag felt-cf-tag--center"
-          style={{ left: `${layout.xCols[1]}px`, top: `${layout.cacheMissY}px` }}
+          className="felt-cf-tag felt-cf-tag--above"
+          style={{ left: `${bars.miss.x}px`, top: `${bars.miss.yTop - 6}px` }}
         >
-          <span className="felt-cf-dot felt-cf-dot--miss" aria-hidden="true" />
+          <Search size={11} aria-hidden="true" className="felt-cf-tag-ico" />
           <span className="felt-cf-tag-text felt-cf-tag-text--keep">Miss</span>
         </div>
 
-        {/* Column 3: Models */}
-        {normModels.map((m, i) => (
-          <div
-            key={m.id}
-            className="felt-cf-tag felt-cf-tag--center"
-            title={m.name}
-            style={{ left: `${layout.xCols[2]}px`, top: `${layout.modelYs[i]}px` }}
-          >
-            <Cpu size={11} aria-hidden="true" style={{ color: 'var(--fg-muted)', flexShrink: 0 }} />
-            <span className="felt-cf-tag-text">{m.name}</span>
-          </div>
-        ))}
+        {/* Column 2: Model tags (above bar) */}
+        {normModels.map((m, i) => {
+          const bar = bars.models[i];
+          return (
+            <div
+              key={m.id}
+              className="felt-cf-tag felt-cf-tag--above"
+              title={m.name}
+              style={{ left: `${bar.x}px`, top: `${bar.yTop - 6}px` }}
+            >
+              <Cpu size={11} aria-hidden="true" className="felt-cf-tag-ico" />
+              <span className="felt-cf-tag-text">{m.name}</span>
+            </div>
+          );
+        })}
 
-        {/* Column 4: Answered & Errors */}
+        {/* Column 3: Answered & Errors tags (right of bar) */}
         <div
-          className="felt-cf-tag felt-cf-tag--end"
-          style={{ left: `${layout.xCols[3]}px`, top: `${layout.answeredY}px` }}
+          className="felt-cf-tag felt-cf-tag--right"
+          style={{
+            left: `${bars.answered.x + 8}px`,
+            top: `${(bars.answered.yTop + bars.answered.yBot) / 2}px`,
+          }}
         >
           <CheckCircle2 size={11} aria-hidden="true" style={{ color: 'var(--status-paid)', flexShrink: 0 }} />
           <span className="felt-cf-tag-text felt-cf-tag-text--keep">Answered</span>
         </div>
         <div
-          className="felt-cf-tag felt-cf-tag--end felt-cf-tag--error"
-          style={{ left: `${layout.xCols[3]}px`, top: `${layout.errorsY}px` }}
+          className="felt-cf-tag felt-cf-tag--right felt-cf-tag--error"
+          style={{ left: `${colXs[3] + 8}px`, top: `${errorsY}px` }}
         >
           <AlertTriangle size={11} aria-hidden="true" style={{ color: 'var(--status-overdue)', flexShrink: 0 }} />
           <span className="felt-cf-tag-text felt-cf-tag-text--keep">Errors</span>
@@ -856,7 +981,7 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
         })}
       </div>
 
-      {/* Bottom metrics */}
+      {/* Bottom 3 metric cards */}
       <div className="felt-cf-metrics">
         <div className="felt-cf-metric">
           <span className="felt-cf-metric-label">Requests</span>
@@ -908,20 +1033,15 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
 
         .felt-cf-header {
           display: flex;
-          align-items: flex-start;
+          align-items: center;
           justify-content: space-between;
           gap: 12px;
-        }
-        .felt-cf-title-group {
-          display: flex;
-          flex-direction: column;
-          gap: 2px;
-          min-width: 0;
         }
         .felt-cf-title-row {
           display: inline-flex;
           align-items: center;
-          gap: 7px;
+          gap: 8px;
+          min-width: 0;
         }
         .felt-cf-pixel {
           fill: var(--accent-blue);
@@ -929,30 +1049,35 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
         }
         .felt-cf-title {
           margin: 0;
-          font-size: 0.9375rem;
+          font-size: 0.875rem;
           font-weight: 600;
           letter-spacing: -0.015em;
           line-height: 1.3;
+          white-space: nowrap;
+        }
+        .felt-cf-title-sep {
+          color: var(--fg-faint);
+          font-size: 0.8125rem;
+          user-select: none;
         }
         .felt-cf-subtitle {
-          margin: 0;
-          font-size: 0.75rem;
+          font-size: 0.8125rem;
           color: var(--fg-muted);
-          padding-inline-start: 21px;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
         }
 
         .felt-cf-radiogroup {
           display: inline-flex;
-          padding: 2px;
-          border-radius: 9px;
-          background: var(--inset-bg);
-          border: 1px solid var(--inset-border);
+          align-items: center;
+          gap: 2px;
           flex-shrink: 0;
         }
         .felt-cf-radio {
-          padding: 4px 9px;
+          padding: 4px 8px;
           border: none;
-          border-radius: 7px;
+          border-radius: 6px;
           background: transparent;
           color: var(--fg-muted);
           font-family: inherit;
@@ -962,9 +1087,8 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
           transition: color 140ms var(--ease-out), background-color 140ms var(--ease-out);
         }
         .felt-cf-radio[aria-checked="true"] {
-          background: var(--card-bg);
+          background: var(--soft-bg);
           color: var(--fg);
-          box-shadow: var(--card-shadow);
         }
         .felt-cf-radio:focus-visible {
           outline: 2px solid var(--focus-ring);
@@ -974,17 +1098,17 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
         .felt-cf-hero {
           display: flex;
           flex-direction: column;
-          gap: 3px;
+          gap: 4px;
         }
         .felt-cf-hero-row {
           display: flex;
-          align-items: baseline;
+          align-items: center;
           gap: 10px;
           flex-wrap: wrap;
         }
         .felt-cf-hero-num {
-          font-size: 2rem;
-          font-weight: 700;
+          font-size: 1.75rem;
+          font-weight: 600;
           letter-spacing: -0.03em;
           line-height: 1.1;
         }
@@ -993,15 +1117,16 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
           font-weight: 600;
           font-variant-numeric: tabular-nums;
           padding: 2px 7px;
-          border-radius: 999px;
+          border-radius: 6px;
+          line-height: 1.4;
         }
         .felt-cf-delta[data-positive="true"] {
           color: var(--status-paid);
-          background: color-mix(in srgb, var(--status-paid) 12%, transparent);
+          background: color-mix(in srgb, var(--status-paid) 14%, transparent);
         }
         .felt-cf-delta[data-positive="false"] {
           color: var(--status-overdue);
-          background: color-mix(in srgb, var(--status-overdue) 12%, transparent);
+          background: color-mix(in srgb, var(--status-overdue) 14%, transparent);
         }
         .felt-cf-hero-sub {
           font-size: 0.75rem;
@@ -1043,10 +1168,7 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
         .felt-cf-stage {
           position: relative;
           width: 100%;
-          height: 224px;
-          border-radius: 10px;
-          background: var(--inset-bg);
-          border: 1px solid var(--inset-border);
+          height: 256px;
           overflow: hidden;
         }
         .felt-cf-canvas {
@@ -1057,37 +1179,52 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
           display: block;
         }
 
+        .felt-cf-bar {
+          position: absolute;
+          width: 3px;
+          margin-left: -1.5px;
+          border-radius: 2px;
+          background: var(--accent-blue);
+          pointer-events: none;
+          transition: opacity 180ms var(--ease-out);
+        }
+        .felt-cf-bar[data-dimmed="true"] {
+          opacity: 0.25;
+        }
+
         .felt-cf-tag {
           position: absolute;
           display: inline-flex;
           align-items: center;
           gap: 5px;
-          max-width: 92px;
-          padding: 3px 7px;
+          max-width: 104px;
+          padding: 3px 8px;
           border-radius: 7px;
-          background: var(--card-bg);
-          border: 1px solid var(--card-border);
-          box-shadow: var(--card-shadow);
+          background: var(--inset-bg);
+          border: 1px solid var(--inset-border);
           font-size: 0.75rem;
           font-weight: 500;
           color: var(--fg);
           pointer-events: none;
+          white-space: nowrap;
           transition: opacity 180ms var(--ease-out);
         }
-        .felt-cf-tag--source {
+        .felt-cf-tag--left {
           transform: translate(-100%, -50%);
         }
-        .felt-cf-tag--center {
-          transform: translate(-50%, -50%);
+        .felt-cf-tag--above {
+          transform: translate(-50%, -100%);
         }
-        .felt-cf-tag--end {
+        .felt-cf-tag--right {
           transform: translate(0, -50%);
         }
         .felt-cf-tag[data-dimmed="true"] {
           opacity: 0.35;
         }
         .felt-cf-tag--error {
-          border-color: color-mix(in srgb, var(--status-overdue) 35%, var(--card-border));
+          color: var(--status-overdue);
+          background: color-mix(in srgb, var(--status-overdue) 10%, var(--card-bg));
+          border-color: color-mix(in srgb, var(--status-overdue) 32%, transparent);
         }
         .felt-cf-tag-ico {
           display: inline-flex;
@@ -1099,19 +1236,6 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
-        }
-
-        .felt-cf-dot {
-          width: 6px;
-          height: 6px;
-          border-radius: 999px;
-          flex-shrink: 0;
-        }
-        .felt-cf-dot--hit {
-          background: var(--status-paid);
-        }
-        .felt-cf-dot--miss {
-          background: var(--accent-blue);
         }
 
         .felt-cf-hover-card {
@@ -1151,12 +1275,12 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
         .felt-cf-chip {
           display: inline-flex;
           align-items: center;
-          gap: 5px;
+          gap: 6px;
           max-width: 150px;
-          padding: 4px 10px;
-          border-radius: 999px;
+          padding: 5px 10px;
+          border-radius: 7px;
           border: 1px solid var(--inset-border);
-          background: var(--soft-bg);
+          background: var(--inset-bg);
           color: var(--fg-muted);
           font-family: inherit;
           font-size: 0.75rem;
@@ -1196,20 +1320,22 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
           display: grid;
           grid-template-columns: repeat(3, minmax(0, 1fr));
           gap: 10px;
-          padding-top: 12px;
-          border-top: 1px solid var(--row-divider);
         }
         .felt-cf-metric {
           display: flex;
           flex-direction: column;
-          gap: 2px;
+          gap: 4px;
+          padding: 11px 13px;
+          border-radius: 10px;
+          background: var(--inset-bg);
+          border: 1px solid var(--inset-border);
         }
         .felt-cf-metric-label {
           font-size: 0.75rem;
           color: var(--fg-muted);
         }
         .felt-cf-metric-val {
-          font-size: 1rem;
+          font-size: 1.0625rem;
           font-weight: 600;
           color: var(--fg);
         }
@@ -1224,9 +1350,9 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
         }
 
         @container (max-width: 460px) {
-          .felt-cf-tag--source .felt-cf-tag-text,
-          .felt-cf-tag--center .felt-cf-tag-text:not(.felt-cf-tag-text--keep),
-          .felt-cf-tag--end .felt-cf-tag-text:not(.felt-cf-tag-text--keep) {
+          .felt-cf-tag--left .felt-cf-tag-text,
+          .felt-cf-tag--above .felt-cf-tag-text:not(.felt-cf-tag-text--keep),
+          .felt-cf-tag--right .felt-cf-tag-text:not(.felt-cf-tag-text--keep) {
             display: none;
           }
           .felt-cf-tag {
@@ -1235,6 +1361,7 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
         }
 
         @container (max-width: 420px) {
+          .felt-cf-title-sep,
           .felt-cf-subtitle {
             display: none;
           }
@@ -1263,9 +1390,9 @@ const DEMO_PERIODS: Record<string, PeriodSnapshot> = {
   '24h': {
     previousHitRate: 0.634,
     sources: [
-      { id: 'intercom', name: 'Intercom', logo: <MessageSquare size={11} />, rate: 218, hitRate: 0.68 },
-      { id: 'slack', name: 'Slack', logo: <Sparkles size={11} />, rate: 132, hitRate: 0.61 },
-      { id: 'api', name: 'API', logo: <Webhook size={11} />, rate: 102, hitRate: 0.54 },
+      { id: 'intercom', name: 'Intercom', logo: <MessageSquare size={11} style={{ color: '#3b82f6' }} />, rate: 218, hitRate: 0.68 },
+      { id: 'slack', name: 'Slack', logo: <Sparkles size={11} style={{ color: '#f59e0b' }} />, rate: 132, hitRate: 0.61 },
+      { id: 'api', name: 'API', logo: <Code2 size={11} />, rate: 102, hitRate: 0.54 },
     ],
     models: [
       { id: 'fast', name: 'Fast model', share: 0.72, errorRate: 0.004 },
@@ -1275,9 +1402,9 @@ const DEMO_PERIODS: Record<string, PeriodSnapshot> = {
   '7d': {
     previousHitRate: 0.606,
     sources: [
-      { id: 'intercom', name: 'Intercom', logo: <MessageSquare size={11} />, rate: 204, hitRate: 0.67 },
-      { id: 'slack', name: 'Slack', logo: <Sparkles size={11} />, rate: 129, hitRate: 0.62 },
-      { id: 'api', name: 'API', logo: <Webhook size={11} />, rate: 104, hitRate: 0.52 },
+      { id: 'intercom', name: 'Intercom', logo: <MessageSquare size={11} style={{ color: '#3b82f6' }} />, rate: 204, hitRate: 0.67 },
+      { id: 'slack', name: 'Slack', logo: <Sparkles size={11} style={{ color: '#f59e0b' }} />, rate: 129, hitRate: 0.62 },
+      { id: 'api', name: 'API', logo: <Code2 size={11} />, rate: 104, hitRate: 0.52 },
     ],
     models: [
       { id: 'fast', name: 'Fast model', share: 0.69, errorRate: 0.006 },
@@ -1287,10 +1414,10 @@ const DEMO_PERIODS: Record<string, PeriodSnapshot> = {
   '30d': {
     previousHitRate: 0.562,
     sources: [
-      { id: 'intercom', name: 'Intercom', logo: <MessageSquare size={11} />, rate: 186, hitRate: 0.64 },
-      { id: 'slack', name: 'Slack', logo: <Sparkles size={11} />, rate: 118, hitRate: 0.58 },
-      { id: 'api', name: 'API', logo: <Webhook size={11} />, rate: 98, hitRate: 0.49 },
-      { id: 'docs', name: 'Docs bot', logo: <Database size={11} />, rate: 44, hitRate: 0.74 },
+      { id: 'intercom', name: 'Intercom', logo: <MessageSquare size={11} style={{ color: '#3b82f6' }} />, rate: 186, hitRate: 0.64 },
+      { id: 'slack', name: 'Slack', logo: <Sparkles size={11} style={{ color: '#f59e0b' }} />, rate: 118, hitRate: 0.58 },
+      { id: 'api', name: 'API', logo: <Code2 size={11} />, rate: 98, hitRate: 0.49 },
+      { id: 'docs', name: 'Docs bot', logo: <Database size={11} style={{ color: '#10b981' }} />, rate: 44, hitRate: 0.74 },
     ],
     models: [
       { id: 'fast', name: 'Fast model', share: 0.66, errorRate: 0.005 },
