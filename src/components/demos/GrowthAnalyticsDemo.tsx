@@ -248,6 +248,7 @@ export const GrowthAnalyticsDemo: React.FC = () => {
   const [sortCol, setSortCol] = useState<SortCol>('visitors');
   const [sortDir, setSortDir] = useState<SortDir>(null);
   const [scrubIdx, setScrubIdx] = useState<number | null>(null);
+  const [hoveredLayerId, setHoveredLayerId] = useState<string>('google');
   const [activeFunnelIdx, setActiveFunnelIdx] = useState<number | null>(null);
   const [raceIdx, setRaceIdx] = useState<number>(0);
   const [playing, setPlaying] = useState(true);
@@ -330,6 +331,8 @@ export const GrowthAnalyticsDemo: React.FC = () => {
     return layers.map((l) => ({
       id: l.id,
       color: l.color,
+      topPts: l.topPts,
+      botPts: l.botPts,
       d: buildSmoothAreaPath(l.topPts, l.botPts),
     }));
   }, [scaledSources, periodMeta.dates.length]);
@@ -493,7 +496,19 @@ export const GrowthAnalyticsDemo: React.FC = () => {
             onMouseLeave={() => setScrubIdx(null)}
             style={{ position: 'relative', outline: 'none' }}
           >
-            <svg viewBox="0 0 720 200" style={{ width: '100%', height: 'auto', display: 'block', overflow: 'visible' }}>
+            <svg
+              viewBox="0 0 720 200"
+              style={{ width: '100%', height: 'auto', display: 'block', overflow: 'visible' }}
+              onMouseMove={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                const relX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                const idx = Math.round(relX * (periodMeta.dates.length - 1));
+                setScrubIdx(idx);
+                const relY = ((e.clientY - rect.top) / rect.height) * 200;
+                const hit = streamPaths.find((l) => relY >= l.topPts[idx][1] && relY <= l.botPts[idx][1]);
+                if (hit) setHoveredLayerId(hit.id);
+              }}
+            >
               {streamPaths.map((layer) => {
                 const dimmed = isolatedSource !== null && isolatedSource !== layer.id;
                 return (
@@ -509,64 +524,90 @@ export const GrowthAnalyticsDemo: React.FC = () => {
                 );
               })}
 
-              {scrubIdx !== null && (
-                <line
-                  x1={(scrubIdx / (periodMeta.dates.length - 1)) * 720}
-                  x2={(scrubIdx / (periodMeta.dates.length - 1)) * 720}
-                  y1={8}
-                  y2={192}
-                  stroke="var(--fg)"
-                  strokeOpacity={0.35}
-                  strokeDasharray="3 3"
-                />
-              )}
-
-              {/* Invisible hover columns */}
-              {periodMeta.dates.map((date, idx) => {
-                const w = 720 / periodMeta.dates.length;
+              {scrubIdx !== null && (() => {
+                const activeId = isolatedSource ?? hoveredLayerId;
+                const activeLayer = streamPaths.find((l) => l.id === activeId) ?? streamPaths[0];
+                const pt = activeLayer?.botPts[scrubIdx];
+                const x = (scrubIdx / (periodMeta.dates.length - 1)) * 720;
                 return (
-                  <rect
-                    key={date}
-                    x={idx * w}
-                    y={0}
-                    width={w}
-                    height={200}
-                    fill="transparent"
-                    onMouseEnter={() => setScrubIdx(idx)}
-                  />
+                  <g pointerEvents="none">
+                    <line
+                      x1={x}
+                      x2={x}
+                      y1={0}
+                      y2={200}
+                      stroke="var(--fg)"
+                      strokeOpacity={0.28}
+                      strokeWidth={1}
+                    />
+                    {pt && (
+                      <circle
+                        cx={pt[0]}
+                        cy={pt[1]}
+                        r={4}
+                        fill="var(--card-bg)"
+                        stroke="#ffffff"
+                        strokeWidth={2}
+                      />
+                    )}
+                  </g>
                 );
-              })}
+              })()}
             </svg>
 
-            {scrubIdx !== null && (
-              <div
-                role="status"
-                aria-live="polite"
-                className="felt-card"
-                style={{
-                  position: 'absolute',
-                  top: '4px',
-                  right: '4px',
-                  padding: '8px 10px',
-                  borderRadius: '10px',
-                  fontSize: '11.5px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '3px',
-                  pointerEvents: 'none',
-                }}
-              >
-                <div style={{ fontWeight: 600, color: 'var(--fg)', marginBottom: '2px' }}>
-                  {periodMeta.dates[scrubIdx]}
-                </div>
-                {scaledSources.map((s) => (
-                  <div key={s.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', fontVariantNumeric: 'tabular-nums' }}>
-                    <span style={{ color: 'var(--fg-muted)' }}>{s.name}</span>
-                    <span style={{ color: 'var(--fg)', fontWeight: 500 }}>{s.series[scrubIdx].toLocaleString()}</span>
+            {scrubIdx !== null && (() => {
+              const activeId = isolatedSource ?? hoveredLayerId;
+              const activeSource = scaledSources.find((s) => s.id === activeId) ?? scaledSources[0];
+              const val = activeSource.series[scrubIdx] ?? 0;
+              const colTotal = scaledSources.reduce((acc, s) => acc + (s.series[scrubIdx] ?? 0), 0);
+              const pctOfTotal = colTotal > 0 ? Math.round((val / colTotal) * 100) : 0;
+              const xPct = (scrubIdx / (periodMeta.dates.length - 1)) * 100;
+              const flipLeft = xPct > 62;
+              return (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  style={{
+                    position: 'absolute',
+                    top: '8px',
+                    left: flipLeft ? `calc(${xPct}% - 168px)` : `calc(${xPct}% + 14px)`,
+                    minWidth: '154px',
+                    padding: '12px 14px',
+                    borderRadius: '14px',
+                    background: '#f5f5f7',
+                    color: '#111113',
+                    boxShadow: '0 10px 28px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.06)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '4px',
+                    pointerEvents: 'none',
+                    zIndex: 10,
+                  }}
+                >
+                  <div style={{ fontSize: '12px', color: '#5c5c66', fontWeight: 500 }}>
+                    {periodMeta.dates[scrubIdx]}
                   </div>
-                ))}
-              </div>
-            )}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', fontWeight: 500, color: '#111113' }}>
+                    <span
+                      style={{
+                        width: '7px',
+                        height: '7px',
+                        borderRadius: '999px',
+                        background: activeSource.id === 'google' ? '#3b82f6' : activeSource.color,
+                        flexShrink: 0,
+                      }}
+                    />
+                    <span>{activeSource.name}</span>
+                  </div>
+                  <div style={{ fontSize: '20px', fontWeight: 600, letterSpacing: '-0.025em', fontVariantNumeric: 'tabular-nums', lineHeight: 1.15, marginTop: '2px' }}>
+                    {val.toLocaleString()}
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#5c5c66', fontVariantNumeric: 'tabular-nums' }}>
+                    {pctOfTotal}% of {colTotal.toLocaleString()}
+                  </div>
+                </div>
+              );
+            })()}
 
             <div
               style={{
