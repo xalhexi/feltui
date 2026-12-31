@@ -205,14 +205,19 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
   const activeRange = ranges.find((r) => r.id === activeRangeId) ?? ranges[0];
 
   const [followedSourceId, setFollowedSourceId] = useState<string | null>(null);
+  const [hoveredSourceId, setHoveredSourceId] = useState<string | null>(null);
   const [stageSize, setStageSize] = useState<{ w: number; h: number }>({ w: 580, h: 256 });
   const [hoveredPath, setHoveredPath] = useState<{
+    id: string;
     label: string;
     rate: number;
     kind: FlowRibbon['kind'];
+    sourceId?: string;
+    modelId?: string;
     x: number;
     y: number;
   } | null>(null);
+  const activeSourceId = hoveredSourceId ?? followedSourceId;
   const [isVisible, setIsVisible] = useState(true);
   const [isTabActive, setIsTabActive] = useState(
     () => (typeof document === 'undefined' ? true : !document.hidden)
@@ -581,15 +586,16 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
       typeof window !== 'undefined' && rootRef.current
         ? getComputedStyle(rootRef.current)
         : null;
-    const fgFaint = rootStyle?.getPropertyValue('--fg-faint').trim() || '#71717a';
-    const accentBlue = rootStyle?.getPropertyValue('--accent-blue').trim() || '#3b82f6';
-    const statusOverdue = rootStyle?.getPropertyValue('--status-overdue').trim() || '#dc2626';
+    const fg = rootStyle?.getPropertyValue('--fg').trim() || 'currentColor';
+    const fgFaint = rootStyle?.getPropertyValue('--fg-faint').trim() || fg;
+    const accentBlue = rootStyle?.getPropertyValue('--accent-blue').trim() || fg;
+    const statusOverdue = rootStyle?.getPropertyValue('--status-overdue').trim() || fg;
     const isDark =
       document.documentElement.classList.contains('dark') ||
       document.documentElement.getAttribute('data-theme') === 'dark';
 
-    const packetBright = isDark ? '#93c5fd' : accentBlue;
-    const packetCore = isDark ? '#e0f2fe' : '#60a5fa';
+    const packetBright = accentBlue;
+    const packetCore = isDark ? fg : accentBlue;
 
     let rafId = 0;
     lastFrameRef.current = performance.now();
@@ -610,10 +616,16 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
       const block = 2.5;
 
       for (const rib of ribbons) {
-        const isDimmed =
-          followedSourceId !== null &&
-          rib.sourceId !== undefined &&
-          rib.sourceId !== followedSourceId;
+        const isPathDimmed = hoveredPath !== null && hoveredPath.id !== rib.id;
+        const isSourceDimmed =
+          hoveredPath === null &&
+          activeSourceId !== null &&
+          (rib.sourceId !== undefined ? rib.sourceId !== activeSourceId : true);
+        const isDimmed = isPathDimmed || isSourceDimmed;
+        const isDownstreamSoft =
+          hoveredPath === null &&
+          activeSourceId !== null &&
+          rib.sourceId === undefined;
 
         if (rib.kind === 'model-err') {
           const dx = rib.x1 - rib.x0;
@@ -624,7 +636,7 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
 
           ctx.save();
           ctx.strokeStyle = statusOverdue;
-          ctx.globalAlpha = isDimmed ? 0.18 : 0.52;
+          ctx.globalAlpha = isDimmed ? (isDownstreamSoft ? 0.24 : 0.1) : 0.52;
           ctx.lineWidth = 1.25;
           ctx.setLineDash([3, 3]);
           ctx.beginPath();
@@ -635,7 +647,7 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
           // Small gliding red pulse along the dashed error line
           ctx.setLineDash([]);
           ctx.fillStyle = statusOverdue;
-          ctx.globalAlpha = isDimmed ? 0.2 : 0.95;
+          ctx.globalAlpha = isDimmed ? (isDownstreamSoft ? 0.35 : 0.12) : 0.95;
           for (let p = 0; p < rib.density; p++) {
             const t = ((elapsedSec * rib.speed + p / rib.density) % 1 + 1) % 1;
             if (t < 0.04 || t > 0.96) continue;
@@ -652,7 +664,13 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
         const spanX = xEnd - xStart;
         if (spanX <= 0) continue;
 
-        const baseAlpha = isDimmed ? 0.07 : isDark ? 0.2 : 0.16;
+        const baseAlpha = isDimmed
+          ? isDownstreamSoft
+            ? 0.08
+            : 0.035
+          : isDark
+            ? 0.2
+            : 0.16;
         const cols = Math.floor(spanX / stepX);
 
         // 1. Quiet pixel-grid blocks across the ribbon
@@ -689,7 +707,7 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
             const snappedY = Math.round(yCenter / stepY) * stepY;
 
             ctx.fillStyle = trail < 2 ? packetCore : packetBright;
-            ctx.globalAlpha = (isDimmed ? 0.14 : 0.92) * (1 - trail * 0.18);
+            ctx.globalAlpha = (isDimmed ? (isDownstreamSoft ? 0.35 : 0.08) : 0.92) * (1 - trail * 0.18);
             ctx.fillRect(snappedX, snappedY, block, block);
           }
         }
@@ -706,7 +724,7 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
       if (rafId) window.cancelAnimationFrame(rafId);
       lastFrameRef.current = null;
     };
-  }, [stageSize, ribbons, followedSourceId, reduced, isVisible, isTabActive, themeTick]);
+  }, [stageSize, ribbons, activeSourceId, hoveredPath, reduced, isVisible, isTabActive, themeTick]);
 
   // Pointer hit-testing for path hover card
   const handleStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -737,10 +755,14 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
     }
 
     if (best) {
+      const modelMatch = best.rib.id.match(/^(?:miss-model|model-ok|model-err)-(.+)$/);
       setHoveredPath({
+        id: best.rib.id,
         label: best.rib.label,
         rate: best.rib.rate,
         kind: best.rib.kind,
+        sourceId: best.rib.sourceId,
+        modelId: modelMatch?.[1],
         x: Math.max(76, Math.min(stageSize.w - 76, px)),
         y: Math.max(26, py - 14),
       });
@@ -759,7 +781,9 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
     e.preventDefault();
     const dir = e.key === 'ArrowRight' ? 1 : -1;
     const nextIdx = (idx + dir + ranges.length) % ranges.length;
-    selectRange(ranges[nextIdx].id);
+    const nextId = ranges[nextIdx].id;
+    selectRange(nextId);
+    document.getElementById(`${radioId}-${nextId}`)?.focus();
   };
 
   const hitPctStr = `${(metrics.hitRate * 100).toFixed(1)}%`;
@@ -844,7 +868,9 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
 
         {/* Vertical blue node bars */}
         {bars.sources.map((b) => {
-          const dimmed = followedSourceId !== null && followedSourceId !== b.id;
+          const dimmed = hoveredPath
+            ? hoveredPath.sourceId !== b.id
+            : activeSourceId !== null && activeSourceId !== b.id;
           return (
             <span
               key={`bar-${b.id}`}
@@ -858,11 +884,25 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
         <span
           aria-hidden="true"
           className="felt-cf-bar"
+          data-dimmed={
+            hoveredPath &&
+            hoveredPath.id !== 'hit-answered' &&
+            !hoveredPath.id.startsWith('src-hit-')
+              ? 'true'
+              : 'false'
+          }
           style={{ left: `${bars.hit.x}px`, top: `${bars.hit.yTop}px`, height: `${bars.hit.yBot - bars.hit.yTop}px` }}
         />
         <span
           aria-hidden="true"
           className="felt-cf-bar"
+          data-dimmed={
+            hoveredPath &&
+            !hoveredPath.id.startsWith('src-miss-') &&
+            !hoveredPath.id.startsWith('miss-model-')
+              ? 'true'
+              : 'false'
+          }
           style={{ left: `${bars.miss.x}px`, top: `${bars.miss.yTop}px`, height: `${bars.miss.yBot - bars.miss.yTop}px` }}
         />
         {bars.models.map((b) => (
@@ -870,12 +910,20 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
             key={`bar-${b.id}`}
             aria-hidden="true"
             className="felt-cf-bar"
-            style={{ left: `${b.x}px`, top: `${b.yTop}px`, height: `${b.yBot - b.yTop}px` }}
+            data-dimmed={hoveredPath && hoveredPath.modelId !== b.id ? 'true' : 'false'}
+            style={{ left: `${b.x}px`, top: `${b.yTop}px`, height: `${bars.models.find((m) => m.id === b.id) ? b.yBot - b.yTop : 0}px` }}
           />
         ))}
         <span
           aria-hidden="true"
           className="felt-cf-bar"
+          data-dimmed={
+            hoveredPath &&
+            hoveredPath.id !== 'hit-answered' &&
+            !hoveredPath.id.startsWith('model-ok-')
+              ? 'true'
+              : 'false'
+          }
           style={{ left: `${bars.answered.x}px`, top: `${bars.answered.yTop}px`, height: `${bars.answered.yBot - bars.answered.yTop}px` }}
         />
 
@@ -883,7 +931,9 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
         {normSources.map((src, i) => {
           const bar = bars.sources[i];
           const midY = (bar.yTop + bar.yBot) / 2;
-          const dimmed = followedSourceId !== null && followedSourceId !== src.id;
+          const dimmed = hoveredPath
+            ? hoveredPath.sourceId !== src.id
+            : activeSourceId !== null && activeSourceId !== src.id;
           return (
             <div
               key={src.id}
@@ -901,6 +951,13 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
         {/* Column 1: Cache hit & Miss tags (above bar) */}
         <div
           className="felt-cf-tag felt-cf-tag--above"
+          data-dimmed={
+            hoveredPath &&
+            hoveredPath.id !== 'hit-answered' &&
+            !hoveredPath.id.startsWith('src-hit-')
+              ? 'true'
+              : 'false'
+          }
           style={{ left: `${bars.hit.x}px`, top: `${bars.hit.yTop - 6}px` }}
         >
           <Database size={11} aria-hidden="true" className="felt-cf-tag-ico" />
@@ -908,6 +965,13 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
         </div>
         <div
           className="felt-cf-tag felt-cf-tag--above"
+          data-dimmed={
+            hoveredPath &&
+            !hoveredPath.id.startsWith('src-miss-') &&
+            !hoveredPath.id.startsWith('miss-model-')
+              ? 'true'
+              : 'false'
+          }
           style={{ left: `${bars.miss.x}px`, top: `${bars.miss.yTop - 6}px` }}
         >
           <Search size={11} aria-hidden="true" className="felt-cf-tag-ico" />
@@ -922,6 +986,7 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
               key={m.id}
               className="felt-cf-tag felt-cf-tag--above"
               title={m.name}
+              data-dimmed={hoveredPath && hoveredPath.modelId !== m.id ? 'true' : 'false'}
               style={{ left: `${bar.x}px`, top: `${bar.yTop - 6}px` }}
             >
               <Cpu size={11} aria-hidden="true" className="felt-cf-tag-ico" />
@@ -933,6 +998,13 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
         {/* Column 3: Answered & Errors tags (right of bar) */}
         <div
           className="felt-cf-tag felt-cf-tag--right"
+          data-dimmed={
+            hoveredPath &&
+            hoveredPath.id !== 'hit-answered' &&
+            !hoveredPath.id.startsWith('model-ok-')
+              ? 'true'
+              : 'false'
+          }
           style={{
             left: `${bars.answered.x + 8}px`,
             top: `${(bars.answered.yTop + bars.answered.yBot) / 2}px`,
@@ -943,6 +1015,7 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
         </div>
         <div
           className="felt-cf-tag felt-cf-tag--right felt-cf-tag--error"
+          data-dimmed={hoveredPath && !hoveredPath.id.startsWith('model-err-') ? 'true' : 'false'}
           style={{ left: `${colXs[3] + 8}px`, top: `${errorsY}px` }}
         >
           <AlertTriangle size={11} aria-hidden="true" style={{ color: 'var(--status-overdue)', flexShrink: 0 }} />
@@ -961,9 +1034,17 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
       </div>
 
       {/* Source filter chips */}
-      <div className="felt-cf-chips" role="group" aria-label="Filter by source">
+      <div
+        className="felt-cf-chips"
+        role="group"
+        aria-label="Filter by source"
+        onPointerLeave={() => setHoveredSourceId(null)}
+      >
         {normSources.map((src) => {
           const pressed = followedSourceId === src.id;
+          const dimmed = hoveredPath
+            ? hoveredPath.sourceId !== src.id
+            : activeSourceId !== null && activeSourceId !== src.id;
           return (
             <button
               key={src.id}
@@ -972,6 +1053,12 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
               title={src.name}
               aria-pressed={pressed}
               data-pressed={pressed ? 'true' : 'false'}
+              data-dimmed={dimmed ? 'true' : 'false'}
+              onPointerEnter={(e) => {
+                if (e.pointerType !== 'touch') setHoveredSourceId(src.id);
+              }}
+              onFocus={() => setHoveredSourceId(src.id)}
+              onBlur={() => setHoveredSourceId((cur) => (cur === src.id ? null : cur))}
               onClick={() => setFollowedSourceId(pressed ? null : src.id)}
             >
               {src.logo && <span className="felt-cf-chip-ico">{src.logo}</span>}
@@ -979,6 +1066,11 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
             </button>
           );
         })}
+      </div>
+      <div role="status" aria-live="polite" className="felt-cf-sr">
+        {followedSourceId
+          ? `Filtering flow by ${normSources.find((s) => s.id === followedSourceId)?.name ?? followedSourceId}`
+          : ''}
       </div>
 
       {/* Bottom 3 metric cards */}
@@ -1076,6 +1168,8 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
           flex-shrink: 0;
         }
         .felt-cf-radio {
+          min-height: 24px;
+          min-width: 24px;
           padding: 4px 8px;
           border: none;
           border-radius: 6px;
@@ -1204,7 +1298,7 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
           transition: opacity 180ms var(--ease-out);
         }
         .felt-cf-bar[data-dimmed="true"] {
-          opacity: 0.25;
+          opacity: 0.2;
         }
 
         .felt-cf-tag {
@@ -1234,7 +1328,7 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
           transform: translate(0, -50%);
         }
         .felt-cf-tag[data-dimmed="true"] {
-          opacity: 0.35;
+          opacity: 0.28;
         }
         .felt-cf-tag--error {
           color: var(--status-overdue);
@@ -1310,6 +1404,7 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
           align-items: center;
           gap: 6px;
           max-width: 150px;
+          min-height: 28px;
           padding: 5px 10px;
           border-radius: 7px;
           border: 1px solid var(--inset-border);
@@ -1320,7 +1415,10 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
           font-weight: 500;
           cursor: pointer;
           -webkit-tap-highlight-color: transparent;
-          transition: color 140ms var(--ease-out), border-color 140ms var(--ease-out), background-color 140ms var(--ease-out), transform 150ms var(--ease-out);
+          transition: color 140ms var(--ease-out), border-color 140ms var(--ease-out), background-color 140ms var(--ease-out), opacity 180ms var(--ease-out), transform 150ms var(--ease-out);
+        }
+        .felt-cf-chip[data-dimmed="true"] {
+          opacity: 0.45;
         }
         .felt-cf-chip[data-pressed="true"] {
           color: var(--fg);
@@ -1431,8 +1529,8 @@ const DEMO_PERIODS: Record<string, PeriodSnapshot> = {
   '24h': {
     previousHitRate: 0.634,
     sources: [
-      { id: 'intercom', name: 'Intercom', logo: <MessageSquare size={11} style={{ color: '#3b82f6' }} />, rate: 218, hitRate: 0.68 },
-      { id: 'slack', name: 'Slack', logo: <Sparkles size={11} style={{ color: '#f59e0b' }} />, rate: 132, hitRate: 0.61 },
+      { id: 'intercom', name: 'Intercom', logo: <MessageSquare size={11} style={{ color: 'var(--accent-blue)' }} />, rate: 218, hitRate: 0.68 },
+      { id: 'slack', name: 'Slack', logo: <Sparkles size={11} style={{ color: 'var(--fg-muted)' }} />, rate: 132, hitRate: 0.61 },
       { id: 'api', name: 'API', logo: <Code2 size={11} />, rate: 102, hitRate: 0.54 },
     ],
     models: [
@@ -1443,8 +1541,8 @@ const DEMO_PERIODS: Record<string, PeriodSnapshot> = {
   '7d': {
     previousHitRate: 0.606,
     sources: [
-      { id: 'intercom', name: 'Intercom', logo: <MessageSquare size={11} style={{ color: '#3b82f6' }} />, rate: 204, hitRate: 0.67 },
-      { id: 'slack', name: 'Slack', logo: <Sparkles size={11} style={{ color: '#f59e0b' }} />, rate: 129, hitRate: 0.62 },
+      { id: 'intercom', name: 'Intercom', logo: <MessageSquare size={11} style={{ color: 'var(--accent-blue)' }} />, rate: 204, hitRate: 0.67 },
+      { id: 'slack', name: 'Slack', logo: <Sparkles size={11} style={{ color: 'var(--fg-muted)' }} />, rate: 129, hitRate: 0.62 },
       { id: 'api', name: 'API', logo: <Code2 size={11} />, rate: 104, hitRate: 0.52 },
     ],
     models: [
@@ -1455,10 +1553,10 @@ const DEMO_PERIODS: Record<string, PeriodSnapshot> = {
   '30d': {
     previousHitRate: 0.562,
     sources: [
-      { id: 'intercom', name: 'Intercom', logo: <MessageSquare size={11} style={{ color: '#3b82f6' }} />, rate: 186, hitRate: 0.64 },
-      { id: 'slack', name: 'Slack', logo: <Sparkles size={11} style={{ color: '#f59e0b' }} />, rate: 118, hitRate: 0.58 },
+      { id: 'intercom', name: 'Intercom', logo: <MessageSquare size={11} style={{ color: 'var(--accent-blue)' }} />, rate: 186, hitRate: 0.64 },
+      { id: 'slack', name: 'Slack', logo: <Sparkles size={11} style={{ color: 'var(--fg-muted)' }} />, rate: 118, hitRate: 0.58 },
       { id: 'api', name: 'API', logo: <Code2 size={11} />, rate: 98, hitRate: 0.49 },
-      { id: 'docs', name: 'Docs bot', logo: <Database size={11} style={{ color: '#10b981' }} />, rate: 44, hitRate: 0.74 },
+      { id: 'docs', name: 'Docs bot', logo: <Database size={11} style={{ color: 'var(--status-paid)' }} />, rate: 44, hitRate: 0.74 },
     ],
     models: [
       { id: 'fast', name: 'Fast model', share: 0.66, errorRate: 0.005 },
