@@ -1084,11 +1084,24 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
           font-size: 0.75rem;
           font-weight: 500;
           cursor: pointer;
-          transition: color 140ms var(--ease-out), background-color 140ms var(--ease-out);
+          transition: color 140ms var(--ease-out), background-color 140ms var(--ease-out), transform 120ms var(--ease-out);
         }
         .felt-cf-radio[aria-checked="true"] {
           background: var(--soft-bg);
           color: var(--fg);
+        }
+        .felt-cf-radio:active {
+          transform: scale(0.96);
+        }
+        @media (hover: hover) and (pointer: fine) {
+          .felt-cf-radio[aria-checked="false"]:hover {
+            color: var(--fg);
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .felt-cf-radio:active {
+            transform: none;
+          }
         }
         .felt-cf-radio:focus-visible {
           outline: 2px solid var(--focus-ring);
@@ -1240,7 +1253,8 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
 
         .felt-cf-hover-card {
           position: absolute;
-          transform: translate(-50%, -100%);
+          transform: translate(-50%, -100%) scale(1);
+          transform-origin: bottom center;
           display: inline-flex;
           align-items: center;
           gap: 8px;
@@ -1253,6 +1267,22 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
           white-space: nowrap;
           pointer-events: none;
           z-index: 10;
+          opacity: 1;
+          transition: opacity 140ms var(--ease-out), transform 140ms var(--ease-out);
+        }
+        @starting-style {
+          .felt-cf-hover-card {
+            opacity: 0;
+            transform: translate(-50%, calc(-100% + 4px)) scale(0.96);
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          @starting-style {
+            .felt-cf-hover-card {
+              opacity: 0;
+              transform: translate(-50%, -100%) scale(1);
+            }
+          }
         }
         .felt-cf-hover-label {
           color: var(--fg);
@@ -1292,6 +1322,12 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
           color: var(--fg);
           border-color: var(--accent-blue);
           background: color-mix(in srgb, var(--accent-blue) 12%, transparent);
+        }
+        @media (hover: hover) and (pointer: fine) {
+          .felt-cf-chip[data-pressed="false"]:hover {
+            color: var(--fg);
+            border-color: var(--card-border);
+          }
         }
         .felt-cf-chip:active {
           transform: scale(0.96);
