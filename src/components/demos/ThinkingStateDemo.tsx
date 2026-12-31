@@ -465,26 +465,37 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
           color: var(--fg-muted);
           transition: opacity 150ms var(--ease-out), transform 180ms var(--ease-out);
         }
-        .felt-ts-header:hover .felt-ts-chevron,
         .felt-ts-header:focus-visible .felt-ts-chevron {
           opacity: 1;
           transform: translateX(0) rotate(-90deg);
         }
-        .felt-ts-header:hover .felt-ts-chevron--open,
         .felt-ts-header:focus-visible .felt-ts-chevron--open {
           opacity: 1;
           transform: translateX(0) rotate(0deg);
+        }
+        @media (hover: hover) and (pointer: fine) {
+          .felt-ts-header:hover .felt-ts-chevron {
+            opacity: 1;
+            transform: translateX(0) rotate(-90deg);
+          }
+          .felt-ts-header:hover .felt-ts-chevron--open {
+            opacity: 1;
+            transform: translateX(0) rotate(0deg);
+          }
         }
 
         .felt-ts-collapse {
           display: grid;
           grid-template-rows: 0fr;
           opacity: 0;
-          transition: grid-template-rows 220ms var(--ease-swift), opacity 180ms var(--ease-out);
+          visibility: hidden;
+          transition: grid-template-rows 220ms var(--ease-swift), opacity 180ms var(--ease-out), visibility 0s linear 220ms;
         }
         .felt-ts-collapse--open {
           grid-template-rows: 1fr;
           opacity: 1;
+          visibility: visible;
+          transition: grid-template-rows 220ms var(--ease-swift), opacity 180ms var(--ease-out), visibility 0s;
         }
         .felt-ts-collapse-inner {
           overflow: hidden;
@@ -602,10 +613,12 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
         .felt-ts-chip--static {
           animation: none;
         }
-        a.felt-ts-chip:hover {
-          transform: translateY(-1px);
-          border-color: rgba(24, 24, 27, 0.2);
-          box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+        @media (hover: hover) and (pointer: fine) {
+          a.felt-ts-chip:hover {
+            transform: translateY(-1px);
+            border-color: rgba(24, 24, 27, 0.2);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+          }
         }
         a.felt-ts-chip:active {
           transform: scale(0.97);
@@ -674,7 +687,8 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
           overflow: hidden;
           text-overflow: ellipsis;
           pointer-events: none;
-          animation: felt-ts-tip-in 130ms var(--ease-out) both;
+          transform-origin: bottom left;
+          animation: felt-ts-tip-in 150ms var(--ease-out) both;
         }
         html.dark .felt-ts-tooltip,
         [data-theme="dark"] .felt-ts-tooltip {
@@ -755,9 +769,14 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
           .felt-ts-check-path {
             animation: none !important;
           }
-          .felt-ts-collapse,
+          .felt-ts-collapse {
+            transition: opacity 180ms var(--ease-out), visibility 0s linear 180ms;
+          }
+          .felt-ts-collapse--open {
+            transition: opacity 180ms var(--ease-out), visibility 0s;
+          }
           .felt-ts-chevron {
-            transition: none !important;
+            transition: opacity 150ms var(--ease-out);
           }
         }
 
@@ -786,11 +805,11 @@ export const ThinkingState: React.FC<ThinkingStateProps> = ({
           to { opacity: 1; transform: scale(1); }
         }
         @keyframes felt-ts-tip-in {
-          from { opacity: 0; transform: translateY(3px); }
-          to { opacity: 1; transform: translateY(0); }
+          from { opacity: 0; transform: translateY(3px) scale(0.95); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
         }
         @keyframes felt-ts-check-pop {
-          from { opacity: 0; transform: scale(0.55); }
+          from { opacity: 0; transform: scale(0.9); }
           to { opacity: 1; transform: scale(1); }
         }
         @keyframes felt-ts-check-draw {
