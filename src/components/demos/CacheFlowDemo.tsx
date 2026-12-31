@@ -1059,6 +1059,7 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
           color: var(--fg-faint);
           font-size: 0.8125rem;
           user-select: none;
+          flex-shrink: 0;
         }
         .felt-cf-subtitle {
           font-size: 0.8125rem;
@@ -1084,13 +1085,14 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
           font-size: 0.75rem;
           font-weight: 500;
           cursor: pointer;
-          transition: color 140ms var(--ease-out), background-color 140ms var(--ease-out), transform 120ms var(--ease-out);
+          -webkit-tap-highlight-color: transparent;
+          transition: color 140ms var(--ease-out), background-color 140ms var(--ease-out), transform 150ms var(--ease-out);
         }
         .felt-cf-radio[aria-checked="true"] {
           background: var(--soft-bg);
           color: var(--fg);
         }
-        .felt-cf-radio:active {
+        .felt-cf-radio:not(:disabled):active {
           transform: scale(0.96);
         }
         @media (hover: hover) and (pointer: fine) {
@@ -1099,7 +1101,7 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
           }
         }
         @media (prefers-reduced-motion: reduce) {
-          .felt-cf-radio:active {
+          .felt-cf-radio:not(:disabled):active {
             transform: none;
           }
         }
@@ -1246,6 +1248,7 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
           flex-shrink: 0;
         }
         .felt-cf-tag-text {
+          min-width: 0;
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
@@ -1316,7 +1319,8 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
           font-size: 0.75rem;
           font-weight: 500;
           cursor: pointer;
-          transition: color 140ms var(--ease-out), border-color 140ms var(--ease-out), background-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+          -webkit-tap-highlight-color: transparent;
+          transition: color 140ms var(--ease-out), border-color 140ms var(--ease-out), background-color 140ms var(--ease-out), transform 150ms var(--ease-out);
         }
         .felt-cf-chip[data-pressed="true"] {
           color: var(--fg);
@@ -1329,11 +1333,11 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
             border-color: var(--card-border);
           }
         }
-        .felt-cf-chip:active {
+        .felt-cf-chip:not(:disabled):active {
           transform: scale(0.96);
         }
         @media (prefers-reduced-motion: reduce) {
-          .felt-cf-chip:active {
+          .felt-cf-chip:not(:disabled):active {
             transform: none;
           }
         }
@@ -1347,6 +1351,7 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
           flex-shrink: 0;
         }
         .felt-cf-chip-name {
+          min-width: 0;
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
