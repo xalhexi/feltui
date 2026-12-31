@@ -110,7 +110,7 @@ const RollingNumber: React.FC<{
                   className="felt-cf-digit-strip"
                   style={{
                     transform: `translateY(${-digit * 10}%)`,
-                    transition: reduced ? 'none' : 'transform 440ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    transition: reduced ? 'none' : 'transform 260ms var(--ease-out)',
                   }}
                 >
                   {DIGITS.map((d) => (
@@ -535,6 +535,9 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
     return out;
   }, [layout, normSources, normModels, themeTick]);
 
+  const elapsedRef = useRef(0);
+  const lastFrameRef = useRef<number | null>(null);
+
   // Draw quiet block bands + gliding packets on canvas
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -547,10 +550,14 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
     canvas.height = layout.h * dpr;
 
     let rafId = 0;
-    const startTime = performance.now();
+    lastFrameRef.current = performance.now();
 
     const drawFrame = (now: number) => {
-      const elapsedSec = reduced || !isVisible || !isTabActive ? 0 : (now - startTime) / 1000;
+      if (!reduced && isVisible && isTabActive && lastFrameRef.current !== null) {
+        elapsedRef.current += (now - lastFrameRef.current) / 1000;
+      }
+      lastFrameRef.current = now;
+      const elapsedSec = elapsedRef.current;
       ctx.save();
       ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, layout.w, layout.h);
@@ -623,11 +630,13 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
     drawFrame(performance.now());
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
+      lastFrameRef.current = null;
     };
   }, [layout, paths, followedSourceId, reduced, isVisible, isTabActive]);
 
   // Pointer hit-testing for path hover card
   const handleStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch') return;
     const rect = stageRef.current?.getBoundingClientRect();
     if (!rect) return;
     const px = e.clientX - rect.left;
@@ -1162,6 +1171,11 @@ export const CacheFlow: React.FC<CacheFlowProps> = ({
         }
         .felt-cf-chip:active {
           transform: scale(0.96);
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .felt-cf-chip:active {
+            transform: none;
+          }
         }
         .felt-cf-chip:focus-visible {
           outline: 2px solid var(--focus-ring);
