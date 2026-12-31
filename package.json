@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:tokens": "node -e \"const fs=require('fs'),p=require('path');function walk(d){let hits=[];for(const e of fs.readdirSync(d,{withFileTypes:true})){const f=p.join(d,e.name);if(e.isDirectory())hits.push(...walk(f));else if(/\\.(tsx?|css)$/.test(e.name)){const t=fs.readFileSync(f,'utf8');if(t.includes('var(--surface)'))hits.push(f);}}return hits;}const h=walk('src');if(h.length){console.error('Undefined var(--surface) in:',h);process.exit(1);}console.log('check:tokens passed (0 var(--surface) hits)');\""
   },
   "dependencies": {
     "lucide-react": "^0.511.0",
